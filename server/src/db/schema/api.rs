@@ -94,6 +94,7 @@ pub const TABLES: &[Table] = &[
             plain("version", "TEXT NOT NULL"),
             Column { name: "entrypoint", definition: "TEXT NOT NULL DEFAULT 'lib.typ'", copy: CopyRule::DefaultWhenNull("'lib.typ'") },
             plain("manifest", "{blob}"),
+            plain("thumbnail", "{blob}"),
             created_at("created_at"),
         ],
         constraints: &["UNIQUE (package_id, version)"],

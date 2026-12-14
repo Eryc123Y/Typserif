@@ -8,14 +8,14 @@ use axum::Json;
 use super::create::mime_type;
 use super::files::{check_layout, check_limits, TemplateFile};
 use super::index::{author_name, version_parts, Template};
-use super::{internal_error, self_imports, ApiError};
+use super::{generated_thumbnails, internal_error, self_imports, ApiError};
 use crate::accounts::signed_in::ActingAccount;
 use crate::db::sql;
 use crate::packages::imports::{load_version, visible_version_id, PackageImport};
 use crate::packages::manifest::{clean_path, Manifest};
 use crate::AppState;
 
-type VersionRow = (String, String, String, String, Option<Vec<u8>>);
+type VersionRow = (String, String, String, String, Option<Vec<u8>>, Option<i64>);
 
 fn not_found() -> ApiError {
     (StatusCode::NOT_FOUND, "Template not found".to_string())
@@ -26,20 +26,24 @@ fn published_seconds(created_at: &str) -> Option<i64> {
     Some(published.and_utc().timestamp())
 }
 
-fn template_from(package: &PackageImport, manifest: &[u8], created_at: &str) -> Option<Template> {
+/// `generated_size` is the length of the thumbnail rendered from the template, or `None` while none was rendered yet.
+/// An empty one means the template could not be rendered, so there is no picture to show.
+fn template_from(package: &PackageImport, manifest: &[u8], created_at: &str, generated_size: Option<i64>) -> Option<Template> {
     let manifest: Manifest = toml::from_str(std::str::from_utf8(manifest).ok()?).ok()?;
+    let display_name = manifest.display_name();
     let template = manifest.template?;
     let details = manifest.package;
     Some(Template {
         namespace: package.namespace.clone(),
         name: package.name.clone(),
+        display_name,
         version: package.version.clone(),
         description: details.description.unwrap_or_default(),
         authors: details.authors.iter().map(|author| author_name(author)).filter(|name| !name.is_empty()).collect(),
         categories: details.categories,
         disciplines: details.disciplines,
         keywords: details.keywords,
-        has_thumbnail: template.thumbnail.is_some(),
+        has_thumbnail: template.thumbnail.is_some() || generated_size != Some(0),
         updated_at: published_seconds(created_at),
         template_path: template.path,
         entrypoint: template.entrypoint,
@@ -49,7 +53,7 @@ fn template_from(package: &PackageImport, manifest: &[u8], created_at: &str) -> 
 
 async fn visible_versions(state: &AppState, account_id: &str) -> Result<Vec<VersionRow>, ApiError> {
     sqlx::query_as::<_, VersionRow>(sql(
-        "SELECT COALESCE(h.handle, p.namespace), p.name, v.version, v.created_at, v.manifest \
+        "SELECT COALESCE(h.handle, p.namespace), p.name, v.version, v.created_at, v.manifest, CAST(LENGTH(v.thumbnail) AS BIGINT) \
          FROM package_versions v \
          JOIN packages p ON p.id = v.package_id \
          LEFT JOIN package_handles h ON h.account_id = p.owner_id \
@@ -79,22 +83,27 @@ pub async fn list_templates(State(state): State<AppState>, ActingAccount(account
 
     let mut templates: Vec<Template> = latest
         .into_values()
-        .filter_map(|(namespace, name, version, created_at, manifest)| {
-            template_from(&PackageImport::new(&namespace, &name, &version), &manifest?, &created_at)
+        .filter_map(|(namespace, name, version, created_at, manifest, generated_size)| {
+            template_from(&PackageImport::new(&namespace, &name, &version), &manifest?, &created_at, generated_size)
         })
         .collect();
-    templates.sort_by(|left, right| (&left.name, &left.namespace).cmp(&(&right.name, &right.namespace)));
+    templates.sort_by_cached_key(|template| (template.title().to_lowercase(), template.namespace.clone()));
     Ok(Json(templates))
+}
+
+pub async fn find_version(state: &AppState, version_id: &str, package: &PackageImport) -> Result<Template, ApiError> {
+    let (manifest, created_at, generated_size) =
+        sqlx::query_as::<_, (Option<Vec<u8>>, String, Option<i64>)>(sql("SELECT manifest, created_at, CAST(LENGTH(thumbnail) AS BIGINT) FROM package_versions WHERE id = $1"))
+            .bind(version_id)
+            .fetch_one(&state.db)
+            .await
+            .map_err(internal_error)?;
+    template_from(package, &manifest.unwrap_or_default(), &created_at, generated_size).ok_or_else(not_found)
 }
 
 pub async fn find(state: &AppState, account_id: &str, package: &PackageImport) -> Result<Template, ApiError> {
     let version_id = visible_version_id(state, account_id, package).await.ok_or_else(not_found)?;
-    let (manifest, created_at) = sqlx::query_as::<_, (Option<Vec<u8>>, String)>(sql("SELECT manifest, created_at FROM package_versions WHERE id = $1"))
-        .bind(&version_id)
-        .fetch_one(&state.db)
-        .await
-        .map_err(internal_error)?;
-    template_from(package, &manifest.unwrap_or_default(), &created_at).ok_or_else(not_found)
+    find_version(state, &version_id, package).await
 }
 
 pub async fn template_files(state: &AppState, account_id: &str, package: &PackageImport, template: &Template) -> Result<Vec<TemplateFile>, ApiError> {
@@ -117,13 +126,17 @@ pub async fn thumbnail(
     ActingAccount(account_id): ActingAccount,
 ) -> Result<Response, ApiError> {
     let package = PackageImport::new(&namespace, &name, &version);
-    let path = find(&state, &account_id, &package).await?.thumbnail_path.ok_or_else(not_found)?;
+    let version_id = visible_version_id(&state, &account_id, &package).await.ok_or_else(not_found)?;
+    let template = find_version(&state, &version_id, &package).await?;
+    let Some(path) = template.thumbnail_path.clone() else {
+        let image = generated_thumbnails::thumbnail(&state, &version_id, &package, &template).await.ok_or_else(not_found)?;
+        return Ok(image_response("image/png", image));
+    };
     let mime_type = mime_type(&path);
     if !mime_type.starts_with("image/") {
         return Err(not_found());
     }
 
-    let version_id = visible_version_id(&state, &account_id, &package).await.ok_or_else(not_found)?;
     let (data,) = sqlx::query_as::<_, (Vec<u8>,)>(sql("SELECT data FROM package_files WHERE version_id = $1 AND path = $2"))
         .bind(&version_id)
         .bind(clean_path(&path))
@@ -131,5 +144,9 @@ pub async fn thumbnail(
         .await
         .map_err(internal_error)?
         .ok_or_else(not_found)?;
-    Ok(([(header::CACHE_CONTROL, "private, max-age=3600")], crate::security::user_content::response(mime_type, data)).into_response())
+    Ok(image_response(mime_type, data))
+}
+
+fn image_response(mime_type: &str, data: Vec<u8>) -> Response {
+    ([(header::CACHE_CONTROL, "private, max-age=3600")], crate::security::user_content::response(mime_type, data)).into_response()
 }

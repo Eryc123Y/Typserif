@@ -1,7 +1,7 @@
 <script lang="ts">
     import ServerTemplateTag from './ServerTemplateTag.svelte';
     import TemplateThumbnail from './TemplateThumbnail.svelte';
-    import { categoryLabel, isServerTemplate, readableName, type Template } from '#lib/ts/drive/templates';
+    import { categoryLabel, isServerTemplate, templateTitle, type Template } from '#lib/ts/drive/templates';
 
     let { template, onselect }: { template: Template; onselect: () => void } = $props();
 </script>
@@ -12,7 +12,7 @@
 >
     <TemplateThumbnail {template} class="aspect-[3/4] w-full border-b border-[var(--color-line)]" />
     <div class="flex flex-1 flex-col gap-1 p-3">
-        <p class="truncate text-sm font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">{readableName(template.name)}</p>
+        <p class="truncate text-sm font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">{templateTitle(template)}</p>
         <p class="line-clamp-2 text-xs text-[var(--color-ink-muted)]">{template.description}</p>
         {#if isServerTemplate(template) || template.categories.length > 0}
             <div class="mt-auto flex flex-wrap gap-1 pt-1">

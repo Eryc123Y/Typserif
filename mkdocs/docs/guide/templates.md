@@ -17,11 +17,13 @@ The new item is created in the folder you were looking at when you used **From t
 - A template that is a single file becomes a **document**.
 - A template with several files, such as a bibliography or images, becomes a [project](projects.md) with the template's main file as its entry point.
 
+When the main file is the template's only Typst file, the dialog also offers **Create as** **Document** or **Project**. A document holds only the main file, so the template's other files, such as images, are left out; the dialog says how many.
+
 The template imports its package, for example `#import "@preview/charged-ieee:0.1.4": ieee`, which is downloaded automatically the first time it compiles.
 
 ## Templates on this server
 
-Choose **This server** to see only the templates people published on your server. They have a **Typserif** tag and show the publisher's namespace, such as `@ana`. Private templates are only shown to the people and teams who can use the package, and the newest version is offered. See [Publishing a template](packages.md#publishing-a-template).
+Choose **This server** to see only the templates people published on your server. They have a **Typserif** tag and show the publisher's namespace, such as `@ana`. Private templates are only shown to the people and teams who can use the package, and the newest version is offered. A template is listed under the display name its publisher set, if any, and shows a preview of its first page when it has no thumbnail of its own. See [Publishing a template](packages.md#publishing-a-template).
 
 If the template's files import the template's own package as `@preview`, `@local` or `@typstdrive`, or with another version, that import is changed to the published one, such as `@ana/thesis:1.0.0`. Other imports stay as they are.
 

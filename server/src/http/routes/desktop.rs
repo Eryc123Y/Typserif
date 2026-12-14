@@ -85,6 +85,7 @@ pub fn routes() -> Router<AppState> {
         .route("/server-templates", get(templates::server::list_templates))
         .route("/server-templates/{namespace}/{name}/{version}/thumbnail", get(templates::server::thumbnail))
         .route("/from-template", post(templates::create::create_from_template))
+        .route("/from-template/layout", get(templates::create::template_layout))
         .route("/packages", get(packages::registry::list_packages))
         .route("/packages/publish", post(desktop::packages::publish))
         .route("/packages/{package_id}", get(packages::registry::list_versions))

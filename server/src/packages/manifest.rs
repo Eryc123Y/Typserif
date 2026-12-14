@@ -5,6 +5,29 @@ pub struct Manifest {
     pub package: PackageMeta,
     #[serde(default)]
     pub template: Option<TemplateMeta>,
+    #[serde(default)]
+    pub tool: ToolSections,
+}
+
+#[derive(Deserialize, Default)]
+pub struct ToolSections {
+    #[serde(default)]
+    pub typserif: Option<TypserifSettings>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct TypserifSettings {
+    #[serde(default, rename = "display-name")]
+    pub display_name: Option<String>,
+}
+
+const MAX_DISPLAY_NAME_LENGTH: usize = 100;
+
+impl Manifest {
+    pub fn display_name(&self) -> Option<String> {
+        let name = self.tool.typserif.as_ref()?.display_name.as_deref()?.trim();
+        (!name.is_empty()).then(|| name.chars().take(MAX_DISPLAY_NAME_LENGTH).collect())
+    }
 }
 
 #[derive(Deserialize)]
@@ -65,5 +88,16 @@ mod tests {
         assert!(template.check_files(&["template/main.typ", "thumbnail.png"]).is_ok());
         assert!(template.check_files(&["template/main.typ"]).is_err());
         assert!(template.check_files(&["main.typ", "thumbnail.png"]).is_err());
+    }
+
+    #[test]
+    fn reads_the_display_name_from_the_tool_section() {
+        let base = "[package]\nname = \"thesis\"\nversion = \"1.0.0\"\n";
+        let named: Manifest = toml::from_str(&format!("{base}\n[tool.typserif]\ndisplay-name = \"  Master's Thesis \"")).unwrap();
+        assert_eq!(named.display_name().as_deref(), Some("Master's Thesis"));
+        let blank: Manifest = toml::from_str(&format!("{base}\n[tool.typserif]\ndisplay-name = \" \"\n[tool.other]\nkey = 1")).unwrap();
+        assert_eq!(blank.display_name(), None);
+        let plain: Manifest = toml::from_str(base).unwrap();
+        assert_eq!(plain.display_name(), None);
     }
 }

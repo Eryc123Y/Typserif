@@ -72,9 +72,16 @@ thumbnail.png
     path = "template"
     entrypoint = "main.typ"
     thumbnail = "thumbnail.png"
+
+    [tool.typserif]
+    display-name = "Simple Report"
     ```
 
-    `path` is the folder that is copied, and the template's `entrypoint` is the main file inside it. `thumbnail` is optional. `categories` sets the type filters it appears under.
+    `path` is the folder that is copied, and the template's `entrypoint` is the main file inside it. `categories` sets the type filters it appears under.
+
+    `thumbnail` is optional. Without one, Typserif renders the first page of the template's main file when you publish and shows that as the preview. If the template does not compile, it is shown without a preview.
+
+    `display-name` under `[tool.typserif]` is optional too. It is the name shown on the **New** page and suggested for new documents, such as `Simple Report` instead of `My Report` made from the package name. Other tools ignore the `[tool.typserif]` section.
 
 2. Put the styling in `lib.typ`:
 

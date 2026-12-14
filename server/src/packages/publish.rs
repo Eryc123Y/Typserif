@@ -115,6 +115,7 @@ pub async fn publish_project(state: &AppState, user_id: &str, payload: PublishPa
         return Err((StatusCode::BAD_REQUEST, "Version must be in the form major.minor.patch".to_string()));
     }
 
+    let needs_thumbnail = manifest.template.as_ref().is_some_and(|template| template.thumbnail.is_none());
     if let Some(template) = &manifest.template {
         let paths: Vec<&str> = snapshot.iter().map(|(path, _)| path.as_str()).collect();
         template.check_files(&paths).map_err(|message| (StatusCode::BAD_REQUEST, message))?;
@@ -169,6 +170,10 @@ pub async fn publish_project(state: &AppState, user_id: &str, payload: PublishPa
             .map_err(crate::http::server_errors::hidden)?;
     }
     transaction.commit().await.map_err(crate::http::server_errors::hidden)?;
+    if needs_thumbnail {
+        let package = crate::packages::imports::PackageImport::new(&handle, &name, &version);
+        crate::templates::generated_thumbnails::prepare(state.clone(), version_id.clone(), package);
+    }
 
     let mut package = visibility::find_by_id(state, &package_id)
         .await?
