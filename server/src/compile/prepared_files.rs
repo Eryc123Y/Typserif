@@ -7,6 +7,7 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 
 use crate::compile::fonts::shared_fonts;
+use crate::compile::world::Libraries;
 
 pub type SourceCache = Arc<Mutex<HashMap<FileId, Source>>>;
 
@@ -17,6 +18,7 @@ pub struct PreparedFiles {
     pub custom_book: Option<LazyHash<FontBook>>,
     pub fonts: Vec<Font>,
     pub font_file_names: Vec<String>,
+    pub libraries: Option<Arc<Libraries>>,
 }
 
 fn custom_book(custom_fonts: Vec<typst::text::FontInfo>) -> Option<LazyHash<FontBook>> {
@@ -31,7 +33,7 @@ fn custom_book(custom_fonts: Vec<typst::text::FontInfo>) -> Option<LazyHash<Font
 }
 
 impl PreparedFiles {
-    pub fn new(files: HashMap<String, Vec<u8>>, local_packages: HashMap<String, HashMap<String, Vec<u8>>>) -> Self {
+    pub fn new(files: HashMap<String, Vec<u8>>, local_packages: HashMap<String, HashMap<String, Vec<u8>>>, inputs: HashMap<String, Vec<u8>>) -> Self {
         let files: HashMap<String, Bytes> = files.into_iter().map(|(name, data)| (name, Bytes::new(data))).collect();
         let local_packages = local_packages
             .into_iter()
@@ -51,7 +53,8 @@ impl PreparedFiles {
             }
         }
 
-        Self { files, local_packages, custom_book: custom_book(custom_fonts), fonts, font_file_names }
+        let libraries = (!inputs.is_empty()).then(|| Arc::new(Libraries::with_inputs(inputs)));
+        Self { files, local_packages, custom_book: custom_book(custom_fonts), fonts, font_file_names, libraries }
     }
 
     pub fn with_texts(&self, texts: HashMap<String, String>) -> Self {

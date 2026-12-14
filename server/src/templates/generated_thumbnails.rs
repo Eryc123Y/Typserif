@@ -31,7 +31,7 @@ async fn render_first_page(state: &AppState, version_id: &str, package: &Package
         files.entry(path).or_insert(data);
     }
 
-    let mut input = ProjectInput { entrypoint: clean_path(&template.entrypoint).to_string(), files, packages: HashMap::new() };
+    let mut input = ProjectInput { entrypoint: clean_path(&template.entrypoint).to_string(), files, packages: HashMap::new(), inputs: HashMap::new(), drawings: None };
     crate::packages::imports::attach_imported(state, &mut input, &owner_id).await;
     match render::png_page(input, PageImage { page: 1, scale: THUMBNAIL_SCALE }).await {
         Ok(image) => Some(image),

@@ -168,17 +168,43 @@ async fn with_data(state: &AppState, files: Vec<ReadableFile>) -> Vec<(File, Vec
         .collect()
 }
 
+/// What compiling a document reads besides its text: its files, and whose drawings it
+/// may show.
+pub struct CompileFiles {
+    pub files: HashMap<String, Vec<u8>>,
+    pub drawings: Option<crate::drive::drawing_images::DrawingSource>,
+}
+
 pub async fn compile_files(
     state: &AppState,
     document: &Document,
     role: AccessRole,
     user_id: &Option<String>,
+    text: Option<&str>,
+) -> CompileFiles {
+    let reader = crate::drive::drawing_images::reader_for(&document.owner_id, role, user_id);
+    let (drawing_files, drawings) = if crate::compile::latex::is_latex(document) {
+        let source = match text {
+            Some(text) => text.to_string(),
+            None => crate::drive::documents::versions::current_text(state, &document.id).await.unwrap_or_default(),
+        };
+        (crate::drive::drawing_images::latex_images(state, &document.owner_id, &[source.as_str()], reader.as_deref()).await, None)
+    } else {
+        (HashMap::new(), Some(crate::drive::drawing_images::DrawingSource { owner_id: document.owner_id.clone(), reader }))
+    };
+    let files = collect_files(state, document, role, user_id, drawing_files).await;
+    CompileFiles { files, drawings }
+}
+
+async fn collect_files(
+    state: &AppState,
+    document: &Document,
+    role: AccessRole,
+    user_id: &Option<String>,
+    drawings: HashMap<String, Vec<u8>>,
 ) -> HashMap<String, Vec<u8>> {
     let mut collected = HashMap::new();
     crate::fonts::add_library_fonts(state, &document.owner_id, &mut collected).await;
-    let source = crate::drive::documents::versions::current_text(state, &document.id).await.unwrap_or_default();
-    let reader = crate::drive::drawing_images::reader_for(&document.owner_id, role, user_id);
-    let drawings = crate::drive::drawing_images::compile_images(state, &document.owner_id, &[source.as_str()], reader.as_deref()).await;
     let Ok(files) = readable_files(state, document, role, user_id).await else {
         collected.extend(drawings);
         return collected;

@@ -1,11 +1,11 @@
 use chrono::Datelike;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use typst::diag::{FileError, FileResult};
 use typst::format::Format;
-use typst::foundations::{Bytes, Datetime, Duration};
+use typst::foundations::{Bytes, Datetime, Dict, Duration, Str, Value};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::World;
@@ -17,21 +17,48 @@ use crate::compile::fonts::{shared_book, shared_fonts};
 use crate::compile::prepared_files::{PreparedFiles, SourceCache};
 use crate::compile::remote_files::RemoteBudget;
 
-fn shared_library(enable_html: bool) -> &'static typst::utils::LazyHash<Library> {
-    static PLAIN: OnceLock<typst::utils::LazyHash<Library>> = OnceLock::new();
-    static WITH_HTML: OnceLock<typst::utils::LazyHash<Library>> = OnceLock::new();
-    let cell = if enable_html { &WITH_HTML } else { &PLAIN };
-    cell.get_or_init(|| {
-        let mut builder = Library::builder(export_formats());
-        if enable_html {
-            builder = builder.with_features([typst::Feature::Html].into_iter().collect());
-        }
-        typst::utils::LazyHash::new(builder.build())
-    })
+type SharedLibrary = Arc<typst::utils::LazyHash<Library>>;
+
+/// The standard library for one set of `sys.inputs`, built once per output kind and
+/// shared by every compile that sees the same inputs.
+#[derive(Default)]
+pub struct Libraries {
+    inputs: Option<Dict>,
+    plain: OnceLock<SharedLibrary>,
+    with_html: OnceLock<SharedLibrary>,
+}
+
+impl Libraries {
+    pub fn with_inputs(inputs: HashMap<String, Vec<u8>>) -> Self {
+        let mut entries: Vec<(String, Vec<u8>)> = inputs.into_iter().collect();
+        entries.sort_by(|first, second| first.0.cmp(&second.0));
+        let dict = entries.into_iter().map(|(key, data)| (Str::from(key), Value::Bytes(Bytes::new(data)))).collect();
+        Self { inputs: Some(dict), ..Self::default() }
+    }
+
+    fn get(&self, enable_html: bool) -> SharedLibrary {
+        let cell = if enable_html { &self.with_html } else { &self.plain };
+        cell.get_or_init(|| {
+            let mut builder = Library::builder(export_formats());
+            if enable_html {
+                builder = builder.with_features([typst::Feature::Html].into_iter().collect());
+            }
+            if let Some(inputs) = &self.inputs {
+                builder = builder.with_inputs(inputs.clone());
+            }
+            Arc::new(typst::utils::LazyHash::new(builder.build()))
+        })
+        .clone()
+    }
+}
+
+fn shared_library(enable_html: bool) -> SharedLibrary {
+    static SHARED: OnceLock<Libraries> = OnceLock::new();
+    SHARED.get_or_init(Libraries::default).get(enable_html)
 }
 
 pub struct MemoryWorld {
-    library: &'static typst::utils::LazyHash<Library>,
+    library: SharedLibrary,
     main: FileId,
     files: HashMap<String, Bytes>,
     local_packages: HashMap<String, HashMap<String, Bytes>>,
@@ -115,16 +142,20 @@ impl MemoryWorld {
         entrypoint: String,
         files: HashMap<String, Vec<u8>>,
         local_packages: HashMap<String, HashMap<String, Vec<u8>>>,
+        inputs: HashMap<String, Vec<u8>>,
         enable_html: bool,
     ) -> Self {
-        Self::from_prepared(&entrypoint, PreparedFiles::new(files, local_packages), enable_html, SourceCache::default())
+        Self::from_prepared(&entrypoint, PreparedFiles::new(files, local_packages, inputs), enable_html, SourceCache::default())
     }
 
     pub fn from_prepared(entrypoint: &str, prepared: PreparedFiles, enable_html: bool, previous_sources: SourceCache) -> Self {
         let main = project_file_id(entrypoint).unwrap_or_else(|| project_file_id("main.typ").unwrap());
         let downloader = SystemDownloader::new("Typserif (typst-kit)");
         Self {
-            library: shared_library(enable_html),
+            library: match &prepared.libraries {
+                Some(libraries) => libraries.get(enable_html),
+                None => shared_library(enable_html),
+            },
             main,
             files: prepared.files,
             local_packages: prepared.local_packages,
@@ -209,7 +240,7 @@ impl typst_ide::IdeWorld for MemoryWorld {
 
 impl World for MemoryWorld {
     fn library(&self) -> &typst::utils::LazyHash<Library> {
-        self.library
+        &self.library
     }
 
     fn book(&self) -> &typst::utils::LazyHash<FontBook> {

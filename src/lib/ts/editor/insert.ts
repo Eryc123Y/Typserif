@@ -1,3 +1,4 @@
+import { hasImport } from './typst-imports';
 import type { EditorView } from '@codemirror/view';
 import { openSearchPanel } from '@codemirror/search';
 import { typstFigure } from './captions';
@@ -12,11 +13,25 @@ export function insertAtCursor(view: EditorView, insertion: string) {
     view.focus();
 }
 
-export function insertBlock(view: EditorView, block: string) {
+export function insertBlock(view: EditorView, block: string, importLine?: string) {
     const selection = view.state.selection.main;
     const line = view.state.doc.lineAt(selection.from);
     const needsLeadingBreak = selection.from > line.from;
-    insertAtCursor(view, `${needsLeadingBreak ? '\n' : ''}${block}\n`);
+    const insertion = `${needsLeadingBreak ? '\n' : ''}${block}\n`;
+    const importText = importLine && !hasImport(view.state.doc.toString(), importLine) ? `${importLine}\n` : '';
+    if (!importText) {
+        insertAtCursor(view, insertion);
+        return;
+    }
+    view.dispatch({
+        changes: [
+            { from: 0, insert: importText },
+            { from: selection.from, to: selection.to, insert: insertion }
+        ],
+        selection: { anchor: selection.from + importText.length + insertion.length },
+        scrollIntoView: true
+    });
+    view.focus();
 }
 
 export function relativePathTo(fromFile: string, targetPath: string): string {

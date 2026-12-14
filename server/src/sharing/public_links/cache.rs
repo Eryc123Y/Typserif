@@ -48,6 +48,8 @@ pub fn fingerprint(input: &ProjectInput) -> String {
         hasher.update(package.as_bytes());
         hash_files(&mut hasher, &input.packages[package]);
     }
+    hasher.update(b"\x02");
+    hash_files(&mut hasher, &input.inputs);
     crate::security::hashing::to_hex(hasher.finalize().as_slice())
 }
 

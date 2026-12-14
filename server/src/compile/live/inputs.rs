@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 use super::{LiveTarget, Viewer};
@@ -46,6 +46,8 @@ pub struct LiveBase {
     content: Content,
     can_edit: bool,
     account_names: Vec<String>,
+    /// The drawing keys looked up for this base's `sys.inputs`.
+    pub drawings: BTreeSet<String>,
     signature: Signature,
     loaded_at: Instant,
     fonts_version: u64,
@@ -56,7 +58,10 @@ fn signature(texts: &Texts, account_names: &[String]) -> Signature {
     let mut packages: Vec<PackageImport> = sources.iter().flat_map(|source| imported_packages(source)).collect();
     packages.sort();
     packages.dedup();
-    Signature { packages, referenced: referenced_names(account_names, &sources) }
+    Signature {
+        packages,
+        referenced: referenced_names(account_names, &sources),
+    }
 }
 
 impl LiveBase {
@@ -100,18 +105,28 @@ impl LiveBase {
     }
 }
 
-pub async fn load(state: &AppState, target: &LiveTarget, viewer: &Viewer, drafts: Option<Drafts>) -> Option<(LiveBase, Texts)> {
+/// Loads what compiling the target reads besides its texts. `drawings` are the keys of
+/// the drawings to pass, which the compile loop learns from the drawing helper.
+pub async fn load(state: &AppState, target: &LiveTarget, viewer: &Viewer, drafts: Option<Drafts>, drawings: &BTreeSet<String>) -> Option<(LiveBase, Texts)> {
     match target {
-        LiveTarget::Document(id) => load_document(state, id, viewer, drafts).await,
-        LiveTarget::Project(id) => load_project(state, id, viewer, drafts).await,
+        LiveTarget::Document(id) => load_document(state, id, viewer, drafts, drawings).await,
+        LiveTarget::Project(id) => load_project(state, id, viewer, drafts, drawings).await,
     }
+}
+
+async fn add_drawings(state: &AppState, input: &mut ProjectInput, keys: &BTreeSet<String>) -> BTreeSet<String> {
+    let Some(source) = input.drawings.clone() else {
+        return BTreeSet::new();
+    };
+    input.inputs.extend(crate::drive::drawing_images::lookup(state, &source, keys).await);
+    keys.clone()
 }
 
 fn content_of(input: ProjectInput) -> Content {
     if crate::compile::render::is_latex(&input) {
         Content::Latex(input)
     } else {
-        Content::Typst(PreparedFiles::new(input.files, input.packages))
+        Content::Typst(PreparedFiles::new(input.files, input.packages, input.inputs))
     }
 }
 
@@ -119,7 +134,7 @@ fn thumbnail_for(role: AccessRole, drafted: bool, target: ThumbnailTarget) -> Op
     (role.can_edit() && !drafted).then_some(target)
 }
 
-async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, drafts: Option<Drafts>) -> Option<(LiveBase, Texts)> {
+async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, drafts: Option<Drafts>, drawings: &BTreeSet<String>) -> Option<(LiveBase, Texts)> {
     let (document, role) = access::document_role(state, document_id, &viewer.user_id).await?;
     if role != viewer.role || latex::is_drawing(&document) {
         return None;
@@ -129,10 +144,11 @@ async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, dra
         Some(text) => text,
         None => current_text(state, &document.id).await,
     };
-    let files = crate::drive::documents::assets::compile_files(state, &document, role, &viewer.user_id).await;
+    let files = crate::drive::documents::assets::compile_files(state, &document, role, &viewer.user_id, Some(&text)).await;
     let package_account = reader_account(&document.owner_id, role, &viewer.user_id);
     let mut input = latex::document_input(&document, text.clone(), files);
     attach_imported(state, &mut input, &package_account).await;
+    let drawings = add_drawings(state, &mut input, drawings).await;
     let entrypoint = input.entrypoint.clone();
     let texts = HashMap::from([(entrypoint.clone(), text)]);
     let base = LiveBase {
@@ -142,6 +158,7 @@ async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, dra
         can_edit: role.can_edit(),
         account_names: Vec::new(),
         signature: signature(&texts, &[]),
+        drawings,
         loaded_at: Instant::now(),
         fonts_version: crate::fonts::cache::library_version(),
         entrypoint,
@@ -149,7 +166,7 @@ async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, dra
     Some((base, texts))
 }
 
-async fn load_project(state: &AppState, project_id: &str, viewer: &Viewer, drafts: Option<Drafts>) -> Option<(LiveBase, Texts)> {
+async fn load_project(state: &AppState, project_id: &str, viewer: &Viewer, drafts: Option<Drafts>, drawings: &BTreeSet<String>) -> Option<(LiveBase, Texts)> {
     let (project, role) = access::project_access(state, project_id, &viewer.user_id).await?;
     if role != viewer.role {
         return None;
@@ -162,7 +179,8 @@ async fn load_project(state: &AppState, project_id: &str, viewer: &Viewer, draft
         ProjectReader::Owner => account_file_names(state, &project.owner_id).await,
         ProjectReader::Collaborator(_) => Vec::new(),
     };
-    let input = assemble_project(state, &project, texts.clone(), reader).await;
+    let mut input = assemble_project(state, &project, texts.clone(), reader).await;
+    let drawings = add_drawings(state, &mut input, drawings).await;
     let base = LiveBase {
         entrypoint: input.entrypoint.clone(),
         thumbnail: thumbnail_for(role, drafted, ThumbnailTarget::Project(project.id.clone())),
@@ -170,6 +188,7 @@ async fn load_project(state: &AppState, project_id: &str, viewer: &Viewer, draft
         content: content_of(input),
         can_edit: role.can_edit(),
         signature: signature(&texts, &account_names),
+        drawings,
         loaded_at: Instant::now(),
         fonts_version: crate::fonts::cache::library_version(),
         account_names,

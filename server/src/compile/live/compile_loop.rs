@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -36,6 +36,8 @@ pub struct CompileLoop {
     changes: watch::Receiver<ChangeCounts>,
     drafts: watch::Receiver<Option<Drafts>>,
     base: Option<LiveBase>,
+    /// The drawings the last successful compile asked for, which the next base passes.
+    drawings: BTreeSet<String>,
     seen_files: u64,
     sources: SourceCache,
     drawn: DrawnPages,
@@ -61,6 +63,7 @@ impl CompileLoop {
             changes: changes::subscribe(target),
             drafts,
             base: None,
+            drawings: BTreeSet::new(),
             seen_files: 0,
             sources: SourceCache::default(),
             drawn: HashMap::new(),
@@ -111,6 +114,19 @@ impl CompileLoop {
         let mut load_time = started.elapsed();
         let mut result = self.render(texts).await;
 
+        if let Some(asked) = self.drawings_to_add(&result) {
+            self.drawings = asked;
+            let reload_started = Instant::now();
+            let Some(texts) = self.load_base(drafts.clone()).await else {
+                return Step::AccessChanged;
+            };
+            load_time += reload_started.elapsed();
+            result = self.render(texts).await;
+        }
+        if let Ok(live) = &result {
+            self.drawings = live.drawings.iter().cloned().collect();
+        }
+
         let base_is_old = self.base.as_ref().is_some_and(|base| base.age() > FAILED_BASE_MAX_AGE);
         if matches!(result, Err(RenderFailure::Typst(_))) && !reloaded && base_is_old {
             let reload_started = Instant::now();
@@ -132,6 +148,16 @@ impl CompileLoop {
         Step::Published
     }
 
+    /// The drawings to pass when a compile shows a drawing its base did not look up:
+    /// the helper showed nothing for it, so the compile is redone with the drawing.
+    fn drawings_to_add(&self, result: &Result<LiveCompile, RenderFailure>) -> Option<BTreeSet<String>> {
+        let (Ok(live), Some(base)) = (result, &self.base) else {
+            return None;
+        };
+        let asked: BTreeSet<String> = live.drawings.iter().cloned().collect();
+        (!asked.is_subset(&base.drawings)).then_some(asked)
+    }
+
     async fn texts_for_kept_base(&self, drafts: Option<Drafts>) -> Option<Texts> {
         let base = self.base.as_ref().filter(|base| base.age() < BASE_MAX_AGE)?;
         let texts = base.current_texts(&self.state, drafts).await;
@@ -139,7 +165,7 @@ impl CompileLoop {
     }
 
     async fn load_base(&mut self, drafts: Option<Drafts>) -> Option<Texts> {
-        let (base, texts) = inputs::load(&self.state, &self.target, &self.viewer, drafts).await?;
+        let (base, texts) = inputs::load(&self.state, &self.target, &self.viewer, drafts, &self.drawings).await?;
         self.base = Some(base);
         Some(texts)
     }

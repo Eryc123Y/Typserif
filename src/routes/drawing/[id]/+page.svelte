@@ -18,6 +18,7 @@
 	import { confirmLeavingWithUnsavedEdits } from '#lib/ts/collab/sync-status';
 	import { DrawingSession } from '#lib/ts/drawing/session';
 	import { imageFileName, PNG_ENABLED_KEY, removeOldDriveCopies, saveDrawingImages } from '#lib/ts/drawing/image-copies';
+	import { DRAWING_IMPORT, typstString } from '#lib/ts/editor/image-library';
 
 	const EXPORT_DELAY_MS = 4000;
 	const FIRST_SAVE_DELAY_MS = 1500;
@@ -27,6 +28,7 @@
 	let exporter = $state.raw<DrawingExporter | null>(null);
 	let savedOnOpen = false;
 	let title = $state('Drawing');
+	let drawingPath = $state('');
 	let role = $state('viewer');
 	let pngEnabled = $state(false);
 	let showShare = $state(false);
@@ -56,6 +58,7 @@
 			return;
 		}
 		title = trimmed;
+		loadDrawingPath();
 		renameError = '';
 		showRename = false;
 	}
@@ -123,6 +126,11 @@
 		saveCopies();
 	}
 
+	async function loadDrawingPath() {
+		const response = await fetch(`/api/drawings/${documentId}/reference`).catch(() => null);
+		if (response?.ok) drawingPath = (await response.json()).path;
+	}
+
 	onMount(() => {
 		const drawing = new DrawingSession(documentId);
 		session = drawing;
@@ -139,6 +147,7 @@
 				if (doc?.language !== 'drawing') return goto(`/doc/${documentId}`, { replaceState: true });
 				title = doc.title ?? title;
 				role = doc.effective_role ?? 'viewer';
+				loadDrawingPath();
 				useItemWorkspace(`/drawing/${documentId}`, doc, $userStore?.id);
 				if (canEdit) drawing.onSynced(() => removeOldDriveCopies(drawing.meta));
 				if (canEdit) loadTemplateState();
@@ -187,7 +196,11 @@
 						<button role="menuitem" onclick={(event) => { event.stopPropagation(); togglePng(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--color-surface-sunken)]"><Icon icon={pngEnabled ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'} /> Also keep a PNG version (for LaTeX)</button>
 						<button role="menuitem" onclick={(event) => { event.stopPropagation(); toggleTemplate(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--color-surface-sunken)]"><Icon icon={isTemplate ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'} /> Use as template for new drawings</button>
 					{/if}
-					<p class="border-t border-[var(--color-line)] px-3 py-2 text-xs text-[var(--color-ink-muted)]">Use it in a document: <code class="font-mono">#image("{imageFileName(title, 'svg')}")</code></p>
+					<div class="space-y-1 border-t border-[var(--color-line)] px-3 py-2 text-xs text-[var(--color-ink-muted)]">
+						<p>Use it in a Typst document or project:</p>
+						<code class="block break-all font-mono">{DRAWING_IMPORT}<br />#drawing({typstString(drawingPath || title.trim())})</code>
+						<p>In LaTeX: <code class="font-mono">{imageFileName(title, 'png')}</code></p>
+					</div>
 				</div>
 			{/if}
 		</div>
