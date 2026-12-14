@@ -184,6 +184,14 @@ pub async fn move_to(state: &AppState, resource: &Resource, folder_id: Option<&s
         Resource::Document { id, language, .. } => {
             let extension = format!(".{}", crate::compile::latex::file_extension(language.as_deref()));
             let title = new_name.strip_suffix(&extension).ok_or((StatusCode::BAD_REQUEST, format!("Keep the {extension} ending")))?;
+            if language.as_deref() == Some(crate::compile::latex::DRAWING_LANGUAGE) {
+                let owner = sqlx::query_as::<_, (String,)>(sql("SELECT owner_id FROM documents WHERE id = $1"))
+                    .bind(id)
+                    .fetch_one(&state.db)
+                    .await
+                    .map_err(internal_error)?;
+                crate::drive::drawing_names::require_free(state, &owner.0, folder_id, title, Some(id)).await?;
+            }
             sqlx::query(sql("UPDATE documents SET title = $1, folder_id = $2, updated_at = $3 WHERE id = $4"))
                 .bind(title)
                 .bind(folder_id)

@@ -91,6 +91,7 @@ pub async fn restore_entry(
 ) -> Result<StatusCode, ApiError> {
     let (kind, item_id) = owned_entry(&state, &entry_id, &owner_id).await?;
     marking::restore_rows(&state, &entry_id, kind, &item_id).await?;
+    crate::drive::drawing_names::rename_clashes(&state, &owner_id).await;
 
     let resource = match kind {
         TrashKind::Document => Some(crate::sharing::access::Resource::Document(item_id)),

@@ -76,13 +76,14 @@
             alert((await response.text()) || 'The drawing could not be made');
             return;
         }
-        const drawing = await response.json();
+        const drawing: { id: string; title?: string } = await response.json();
+        const drawingTitle = drawing.title ?? name;
         window.open(`/drawing/${drawing.id}`, '_blank', 'noopener');
         if (imageFormat.buildDrawing) {
-            insertAsBlock(imageFormat.buildDrawing(name, imageFormat.defaultWidth), imageFormat.drawingImport);
+            insertAsBlock(imageFormat.buildDrawing(drawingTitle, imageFormat.defaultWidth), imageFormat.drawingImport);
             return;
         }
-        insertAsBlock(imageFormat.build(imageFileName(name, 'png'), imageFormat.defaultWidth));
+        insertAsBlock(imageFormat.build(imageFileName(drawingTitle, 'png'), imageFormat.defaultWidth));
     }
 
     function saveTable(grid: TableGrid) {

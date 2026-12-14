@@ -28,7 +28,7 @@ Choose **Version history** in the drawing's menu. A version is saved when people
 
 ## Using a drawing in a document
 
-A Typst document or project finds a drawing by its place in the drive: its folders and its title, such as `School/Math` for the drawing **Math** in the folder **School**. A leading slash is allowed too: `/School/Math` is the same drawing. Nothing extra appears in your drive; the picture is made from the latest version of the drawing each time the document compiles.
+A Typst document or project finds a drawing by its place in the drive: its folders and its title, such as `School/Math` for the drawing **Math** in the folder **School**. A leading slash is allowed too: `/School/Math` is the same drawing. Because of this, two drawings in the same folder cannot have the same title: a new drawing gets a number, such as **Math (2)**, and renaming or moving a drawing onto a title that is taken is refused. Documents that are open show a drawing's new picture as soon as it is saved. Nothing extra appears in your drive; the picture is made from the latest version of the drawing each time the document compiles.
 
 The easiest way is **Insert → Image** in the editor, or `/image`: drawings are listed under **Drawings**. To start a new figure while writing, choose **Insert → New drawing** or `/new drawing`: the drawing opens in a new tab and its picture is already in your document. Both use `drawing` from the `@typserif/utils` package, which comes with Typserif, and add its import at the top of the file when it is missing. `drawing` takes the same arguments as `image`:
 

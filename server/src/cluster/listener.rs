@@ -67,6 +67,7 @@ async fn apply_event(state: &AppState, event: ClusterEvent) {
         }
         ClusterEvent::DeviceNotification { user_id, event } => devices::deliver_local(state, &user_id, event).await,
         ClusterEvent::PreviewFilesChanged { event } => crate::compile::live::changes::notify_device_event(&event),
+        ClusterEvent::PreviewDrawingChanged { owner_id } => crate::compile::live::changes::notify_drawing_local(state, &owner_id).await,
         ClusterEvent::ReloadThemes { owner_id } => crate::themes::cache::reload(state, owner_id.as_deref()).await,
         ClusterEvent::LoginFailure { scope, account, ip_address, max_failures, lockout_seconds } => {
             let rules = LockoutRules { max_failures, lockout: Duration::from_secs(lockout_seconds) };

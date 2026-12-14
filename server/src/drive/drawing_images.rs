@@ -149,6 +149,7 @@ async fn store_export(state: &AppState, user_id: String, document_id: &str, svg:
         .execute(&state.db)
         .await
         .map_err(crate::http::server_errors::hidden)?;
+    crate::compile::live::changes::drawing_changed(state, &document.owner_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

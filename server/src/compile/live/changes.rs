@@ -41,6 +41,33 @@ pub fn notify_files(target: &LiveTarget) {
     bump(target, |counts| counts.files = counts.files.wrapping_add(1));
 }
 
+fn watched_targets() -> Vec<LiveTarget> {
+    watchers().iter().filter(|(_, sender)| sender.receiver_count() > 0).map(|(target, _)| target.clone()).collect()
+}
+
+async fn target_owner(state: &AppState, target: &LiveTarget) -> Option<String> {
+    let (query, id) = match target {
+        LiveTarget::Document(id) => ("SELECT owner_id FROM documents WHERE id = $1", id),
+        LiveTarget::Project(id) => ("SELECT owner_id FROM projects WHERE id = $1", id),
+    };
+    sqlx::query_as::<_, (String,)>(crate::db::sql(query)).bind(id).fetch_optional(&state.db).await.ok().flatten().map(|(owner_id,)| owner_id)
+}
+
+/// Reloads the open previews on this server of documents and projects that can use the
+/// owner's drawings, because one of the drawings has a new picture.
+pub async fn notify_drawing_local(state: &AppState, owner_id: &str) {
+    for target in watched_targets() {
+        if target_owner(state, &target).await.as_deref() == Some(owner_id) {
+            notify_files(&target);
+        }
+    }
+}
+
+pub async fn drawing_changed(state: &AppState, owner_id: &str) {
+    notify_drawing_local(state, owner_id).await;
+    state.cluster.publish_event(&ClusterEvent::PreviewDrawingChanged { owner_id: owner_id.to_string() });
+}
+
 pub fn notify_device_event(event: &DeviceEvent) {
     if let Some(project_id) = &event.project_id {
         notify_files(&LiveTarget::Project(project_id.clone()));

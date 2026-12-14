@@ -373,6 +373,8 @@
             showRenameModal = false;
             loadDocs();
             if (previousName && previousName !== newTitle.trim()) announceRenamed(renamed, previousName, newTitle.trim(), loadDocs);
+        } else {
+            alert((await res.text()) || 'This item could not be renamed.');
         }
     }
 
@@ -587,6 +589,8 @@
             if (res.ok) {
                 loadDocs();
                 announceMoved([{ category: type, id, fromFolderId: currentFolderId }], loadDocs);
+            } else {
+                alert((await res.text()) || 'This item could not be moved.');
             }
         } catch (err) {
             console.error('Failed to move item', err);

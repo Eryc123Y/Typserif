@@ -4,6 +4,7 @@ pub mod content_search;
 pub mod documents;
 pub mod downloads;
 pub mod drawing_images;
+pub mod drawing_names;
 pub mod drawing_library;
 pub mod drawings;
 pub mod duplicates;

@@ -262,6 +262,11 @@ pub async fn create_document(
     crate::accounts::storage::ensure_room(&state, &user_id, payload.content.len() as i64).await?;
     let document_id = Uuid::new_v4().to_string();
     let language = crate::compile::latex::parse_language(payload.language.as_deref())?;
+    let title = if language == crate::compile::latex::DRAWING_LANGUAGE {
+        crate::drive::drawing_names::free_title(&state, &user_id, payload.folder_id.as_deref(), &payload.title).await
+    } else {
+        payload.title.clone()
+    };
 
     sqlx::query(
         sql("INSERT INTO documents (id, owner_id, folder_id, title, content, language) VALUES ($1, $2, $3, $4, $5, $6)"),
@@ -269,7 +274,7 @@ pub async fn create_document(
     .bind(&document_id)
     .bind(&user_id)
     .bind(&payload.folder_id)
-    .bind(&payload.title)
+    .bind(&title)
     .bind(encode_text_blob(&payload.content))
     .bind(language)
     .execute(&state.db)
@@ -280,7 +285,7 @@ pub async fn create_document(
 
     Ok(Json(DocumentContent {
         id: document_id,
-        title: payload.title,
+        title,
         role: "owner".to_string(),
         hash: content_hash(payload.content.as_bytes()),
         content: payload.content,
@@ -306,6 +311,18 @@ pub async fn move_document(
     if let Some(folder_id) = &payload.folder_id {
         owned_folder(&state, folder_id, &user_id).await?;
     }
+    let drawing_title = sqlx::query_as::<_, (String,)>(sql("SELECT title FROM documents WHERE id = $1 AND owner_id = $2 AND language = $3 AND deleted_at IS NULL"))
+        .bind(&id)
+        .bind(&user_id)
+        .bind(crate::compile::latex::DRAWING_LANGUAGE)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(crate::http::server_errors::hidden)?
+        .map(|(title,)| title);
+    if let Some(current_title) = &drawing_title {
+        let title = payload.title.as_deref().map(str::trim).filter(|title| !title.is_empty()).unwrap_or(current_title);
+        crate::drive::drawing_names::require_free(&state, &user_id, payload.folder_id.as_deref(), title, Some(&id)).await?;
+    }
 
     sqlx::query(sql("UPDATE documents SET folder_id = $1 WHERE id = $2 AND owner_id = $3"))
     .bind(&payload.folder_id)
@@ -326,6 +343,9 @@ pub async fn move_document(
     }
 
     crate::sharing::access::revalidate_resource(&state, crate::sharing::access::Resource::Document(id.clone())).await;
+    if drawing_title.is_some() {
+        crate::compile::live::changes::drawing_changed(&state, &user_id).await;
+    }
 
     let row = sqlx::query_as::<_, (String, String, Option<String>, String, Option<String>)>(sql("SELECT id, title, folder_id, updated_at, thumbnail_svg FROM documents WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL"))
     .bind(&id)
