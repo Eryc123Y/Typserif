@@ -188,7 +188,7 @@
 	}
 
 	$effect(() => {
-		const preview = untrack(() => new LivePreview({ kind: 'project', id: projectId }, viewerId));
+		const preview = untrack(() => new LivePreview({ kind: 'project', id: projectId }, viewerId, { holdWhileTyping: () => !typingInPreview }));
 		live = preview;
 		return () => {
 			preview.close();

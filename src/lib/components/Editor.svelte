@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { EditorState, Compartment, type Extension } from '@codemirror/state';
+	import { EditorState, Compartment, Transaction, type Extension } from '@codemirror/state';
 	import { EditorView, keymap } from '@codemirror/view';
 	import { tooltipsInWorkArea } from '#lib/ts/editor/tooltip-space';
+	import { noteTyping } from '#lib/ts/editor/typing-activity';
 	import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 	import { autocompletion, snippetCompletion, type CompletionContext } from '@codemirror/autocomplete';
 	import { loadSnippets, snippetCompletions } from '#lib/ts/editor/snippets';
@@ -165,6 +166,10 @@
 		snippetCompletion("mid(${|})", { label: "mid", type: "function", info: "Mid delimiter (Math)" })
 	];
 
+	const typingActivity = EditorView.updateListener.of((update) => {
+		if (update.transactions.some((transaction) => transaction.docChanged && transaction.annotation(Transaction.userEvent) !== undefined)) noteTyping();
+	});
+
 	function lspCompletions(context: CompletionContext) {
 		if (isSlashPaletteOpen(context.state) || (context.view && isSourceHidden(context.view))) return null;
 		return serverCompletionSource(context);
@@ -210,6 +215,7 @@
 			extensions: [
 				preferencesCompartment.of(editorPreferenceExtensions($editorSettingsStore)),
 				lintGutter(),
+				typingActivity,
 				tooltipsInWorkArea,
 				...searchExtensions(),
 				editorKeybindExtension(commentMarker, isTypst, isLatex),

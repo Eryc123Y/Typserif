@@ -143,15 +143,16 @@
 
 	function updateDrafts() {
 		if (!live || !text || !doc || !canEdit) return;
-		const preview = previewText({ doc, text, awareness: provider?.awareness });
-		draftsActive = preview !== text.toString();
-		live.setDrafts(draftsActive ? { [DRAFT_KEY]: preview } : null);
+		const changesPreview = $suggestingModeStore || $slashSessionStore?.trigger === 'typed';
+		const preview = changesPreview ? previewText({ doc, text, awareness: provider?.awareness }) : null;
+		draftsActive = preview !== null && preview !== text.toString();
+		live.setDrafts(draftsActive && preview !== null ? { [DRAFT_KEY]: preview } : null);
 	}
 
 	$effect(() => {
 		const docId = page.params.id;
 		if (!initialized || !docId) return;
-		const preview = untrack(() => new LivePreview({ kind: 'document', id: docId }, $userStore?.id ?? null));
+		const preview = untrack(() => new LivePreview({ kind: 'document', id: docId }, $userStore?.id ?? null, { holdWhileTyping: () => !typingInPreview }));
 		live = preview;
 		return () => {
 			preview.close();

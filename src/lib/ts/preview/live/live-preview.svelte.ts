@@ -1,9 +1,12 @@
 import type { Caret, ClickSearch, ClickTarget, Diagnostic, DocumentStats, MarkPosition, MarkRequest, PagePoint, PreviewPages, SelectionBox, SpeakerNote } from '../typst-api';
 import { loadCachedPreview, saveCachedPreview } from '../cache';
+import { UpdateHold } from './update-hold';
 
 export type LiveTarget = { kind: 'document' | 'project'; id: string };
 
 export type PreviewDrafts = Record<string, string>;
+
+export type LivePreviewOptions = { holdWhileTyping?: () => boolean };
 
 type UpdateMessage = {
 	type: 'update';
@@ -36,6 +39,7 @@ const RETRY_MIN_MS = 1000;
 const RETRY_MAX_MS = 30000;
 const REPLY_TIMEOUT_MS = 10000;
 const CACHE_SAVE_DELAY_MS = 2000;
+const DRAFTS_DELAY_MS = 150;
 
 function socketUrl(target: LiveTarget) {
 	const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -64,6 +68,12 @@ export class LivePreview {
 	private nextSeq = 0;
 	private replies = new Map<number, (message: ReplyMessage | null) => void>();
 	private drafts: string | null = null;
+	private draftFiles: PreviewDrafts | null = null;
+	private draftsTimer: ReturnType<typeof setTimeout> | undefined;
+	private pageUpdates = new UpdateHold<UpdateMessage | MoreMessage>(
+		() => this.options.holdWhileTyping?.() ?? false,
+		(message) => (message.type === 'update' ? this.applyUpdate(message) : this.applyMore(message))
+	);
 	private viewport: number[] = [];
 	private cursor: CursorPosition | null = null;
 	private marks = '[]';
@@ -71,7 +81,8 @@ export class LivePreview {
 
 	constructor(
 		private target: LiveTarget,
-		private cacheOwner: string | null = null
+		private cacheOwner: string | null = null,
+		private options: LivePreviewOptions = {}
 	) {
 		document.addEventListener('visibilitychange', this.saveWhenHidden);
 		this.loadCache();
@@ -81,6 +92,8 @@ export class LivePreview {
 	close() {
 		this.closed = true;
 		clearTimeout(this.retryTimer);
+		clearTimeout(this.draftsTimer);
+		this.pageUpdates.stop();
 		document.removeEventListener('visibilitychange', this.saveWhenHidden);
 		if (this.cacheTimer) this.saveCache();
 		this.socket?.close(1000);
@@ -101,8 +114,17 @@ export class LivePreview {
 	setDrafts(files: PreviewDrafts | null) {
 		const serialized = files && Object.keys(files).length > 0 ? JSON.stringify(files) : null;
 		if (serialized === this.drafts) return;
+		const startingOrStopping = (serialized === null) !== (this.drafts === null);
 		this.drafts = serialized;
-		this.send({ type: 'drafts', files: serialized ? files : null });
+		this.draftFiles = serialized ? files : null;
+		clearTimeout(this.draftsTimer);
+		if (startingOrStopping) this.sendDrafts();
+		else this.draftsTimer = setTimeout(() => this.sendDrafts(), DRAFTS_DELAY_MS);
+	}
+
+	private sendDrafts() {
+		this.draftsTimer = undefined;
+		this.send({ type: 'drafts', files: this.draftFiles });
 	}
 
 	refresh() {
@@ -110,6 +132,7 @@ export class LivePreview {
 	}
 
 	async jump(path: string | undefined, offset: number): Promise<PagePoint[]> {
+		this.pageUpdates.release();
 		const reply = await this.request({ type: 'jump', path, offset });
 		return reply?.type === 'jump' ? reply.positions : [];
 	}
@@ -136,6 +159,7 @@ export class LivePreview {
 	}
 
 	async click({ page, x, y }: PagePoint, search?: ClickSearch): Promise<ClickTarget | null> {
+		this.pageUpdates.release();
 		const reply = await this.request({ type: 'click', page, x, y, search });
 		return reply?.type === 'click' ? reply.target : null;
 	}
@@ -148,7 +172,7 @@ export class LivePreview {
 			this.retryDelay = RETRY_MIN_MS;
 			if (this.held.size > 0) this.send({ type: 'known', hashes: [...this.held.keys()] });
 			if (this.viewport.length > 0) this.send({ type: 'viewport', pages: this.viewport });
-			if (this.drafts) this.send({ type: 'drafts', files: JSON.parse(this.drafts) });
+			if (this.draftFiles) this.send({ type: 'drafts', files: this.draftFiles });
 			if (this.cursor) this.send({ type: 'cursor', ...this.cursor, edited: false });
 			if (this.marks !== '[]') this.send({ type: 'marks', marks: JSON.parse(this.marks) });
 		};
@@ -201,8 +225,7 @@ export class LivePreview {
 		} catch {
 			return;
 		}
-		if (message.type === 'update') this.applyUpdate(message);
-		else if (message.type === 'more') this.applyMore(message);
+		if (message.type === 'update' || message.type === 'more') this.pageUpdates.add(message);
 		else if (message.type === 'caret') this.showCaret(message);
 		else if (message.type === 'marks') this.markPositions = this.marks === '[]' ? [] : message.marks;
 		else this.answer(message.seq, message);

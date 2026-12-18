@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Diagnostic } from '#lib/ts/preview/typst-api';
 	import { documentZoomStore } from '../ts/store';
-	import { safeSvg } from '#lib/ts/preview/safe-svg';
+	import { PageRenderer, showPage, type ShownPage } from '#lib/ts/preview/page-renderer';
+	import { TYPING_PAUSE_MS, isTyping } from '#lib/ts/editor/typing-activity';
 	import { onDestroy, untrack } from 'svelte';
-	import { previewPagesStore, previewRequestStore, setZoom } from '#lib/ts/preview/preview-controls';
+	import { previewPagesStore, previewRequestStore, previewSvgsStore, setZoom } from '#lib/ts/preview/preview-controls';
 	import { currentPage, fittingZoom, scrollToPage } from '#lib/ts/preview/preview-navigation';
 	import type { Caret, PagePoint, SelectionBox } from '#lib/ts/preview/typst-api';
 	import PageMarkOverlay from './preview/PageMarkOverlay.svelte';
@@ -34,41 +35,51 @@
 		onVisiblePages?: (pages: number[]) => void;
 	} = $props();
 
-	const PX_PER_UNIT: Record<string, number> = { pt: 96 / 72, px: 1, '': 1 };
-	function pageSize(svg: string): { width: number; height: number } | null {
-		const root = svg.slice(0, svg.indexOf('>') + 1);
-		const w = /\swidth="([\d.]+)(pt|px)?"/.exec(root);
-		const h = /\sheight="([\d.]+)(pt|px)?"/.exec(root);
-		if (!w || !h) return null;
-		const width = parseFloat(w[1]) * PX_PER_UNIT[w[2] ?? ''];
-		const height = parseFloat(h[1]) * PX_PER_UNIT[h[2] ?? ''];
-		return width > 0 && height > 0 ? { width, height } : null;
+	const NEAR_AT_START = new Set([1, 2, 3]);
+	const IDLE_BUDGET_MS = 8;
+	const renderer = new PageRenderer();
+	let nearPages = $state.raw(NEAR_AT_START);
+	let preparedRevision = $state(0);
+	let shownPages: ShownPage[] = [];
+
+	let pages = $derived.by(() => {
+		void preparedRevision;
+		shownPages = renderer.show(svgs, (pageNumber) => nearPages.has(pageNumber), shownPages);
+		return shownPages;
+	});
+
+	function whenIdle(callback: (deadline?: IdleDeadline) => void) {
+		if (typeof requestIdleCallback === 'function') {
+			const handle = requestIdleCallback(callback, { timeout: 1000 });
+			return () => cancelIdleCallback(handle);
+		}
+		const timer = setTimeout(callback, 50);
+		return () => clearTimeout(timer);
 	}
 
-	type PreparedPage = { id: number; svg: string; size: { width: number; height: number } | null };
-	type ShownPage = PreparedPage & { key: string };
-	let preparedPages = new Map<string, PreparedPage>();
-	let nextPageId = 0;
-
-	function preparePages(rawPages: string[]): ShownPage[] {
-		const nextPrepared = new Map<string, PreparedPage>();
-		const occurrences = new Map<number, number>();
-		const result = rawPages.map((raw) => {
-			let prepared = nextPrepared.get(raw) ?? preparedPages.get(raw);
-			if (!prepared) {
-				const svg = safeSvg(raw);
-				prepared = { id: nextPageId++, svg, size: pageSize(svg) };
+	$effect(() => {
+		void pages;
+		if (renderer.hasAll(svgs)) return;
+		const rawPages = svgs;
+		let cancel = () => {};
+		const prepareRest = (deadline?: IdleDeadline) => {
+			if (isTyping()) {
+				const timer = setTimeout(() => (cancel = whenIdle(prepareRest)), TYPING_PAUSE_MS);
+				cancel = () => clearTimeout(timer);
+				return;
 			}
-			nextPrepared.set(raw, prepared);
-			const occurrence = occurrences.get(prepared.id) ?? 0;
-			occurrences.set(prepared.id, occurrence + 1);
-			return { ...prepared, key: `${prepared.id}:${occurrence}` };
-		});
-		preparedPages = nextPrepared;
-		return result;
-	}
+			const started = performance.now();
+			const hasTime = () => (deadline ? deadline.timeRemaining() > 0 : performance.now() - started < IDLE_BUDGET_MS);
+			if (renderer.prepareSome(rawPages, hasTime) > 0) preparedRevision++;
+		};
+		cancel = whenIdle(prepareRest);
+		return () => cancel();
+	});
 
-	let pages = $derived(preparePages(svgs));
+	$effect(() => {
+		previewSvgsStore.set(svgs);
+	});
+
 	let maxPageWidth = $derived(Math.max(0, ...pages.map((page) => page.size?.width ?? 0)));
 	const VIEWPORT_SIDE_PADDING = 32;
 	let viewportWidth = $state(0);
@@ -103,7 +114,7 @@
 
 	$effect(() => {
 		const count = pages.length;
-		if (!onVisiblePages || !viewport || count === 0) return;
+		if (!viewport || count === 0) return;
 		const report = onVisiblePages;
 		const visible = new Set<number>();
 		const observer = new IntersectionObserver(
@@ -113,7 +124,9 @@
 					if (entry.isIntersecting) visible.add(page);
 					else visible.delete(page);
 				}
-				report([...visible].sort((first, second) => first - second));
+				const sorted = [...visible].sort((first, second) => first - second);
+				if (sorted.join(',') !== [...nearPages].join(',')) nearPages = new Set(sorted);
+				report?.(sorted);
 			},
 			{ root: viewport, rootMargin: '50% 0px' }
 		);
@@ -159,7 +172,10 @@
 		});
 	});
 
-	onDestroy(() => previewPagesStore.set({ current: 0, total: 0 }));
+	onDestroy(() => {
+		previewPagesStore.set({ current: 0, total: 0 });
+		previewSvgsStore.set([]);
+	});
 
 	const DRAG_DISTANCE = 4;
 	let dragStart: { point: PagePoint; clientX: number; clientY: number } | null = null;
@@ -235,7 +251,7 @@
 						class:cursor-text={onPageDrag !== undefined}
 						style={page.size ? `width: ${page.size.width}px; aspect-ratio: ${page.size.width} / ${page.size.height};` : ''}
 					>
-						{@html page.svg}
+						<div class="page-svg" {@attach showPage(page.element)}></div>
 						<PageMarkOverlay {marks} page={i + 1} />
 						{#each selection as box}
 							{#if box.page === i + 1}
@@ -272,6 +288,10 @@
 <style>
 	.preview-container.sized {
 		content-visibility: auto;
+	}
+
+	.page-svg {
+		display: contents;
 	}
 
 	.typing-selection {

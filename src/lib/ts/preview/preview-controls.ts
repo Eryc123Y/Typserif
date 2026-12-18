@@ -10,6 +10,7 @@ export const ZOOM_STEP = 10;
 export const zoomPresets = [50, 75, 100, 125, 150, 200];
 
 export const previewPagesStore = writable({ current: 0, total: 0 });
+export const previewSvgsStore = writable<string[]>([]);
 export const previewRequestStore = writable<(PreviewRequest & { sequence: number }) | null>(null);
 
 let requestCount = 0;

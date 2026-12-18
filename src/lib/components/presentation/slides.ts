@@ -1,5 +1,7 @@
+import { get } from 'svelte/store';
 import type { SpeakerNote } from '#lib/ts/preview/typst-api';
 import { safeSvg } from '#lib/ts/preview/safe-svg';
+import { previewSvgsStore } from '#lib/ts/preview/preview-controls';
 
 export interface Slide {
 	markup: string;
@@ -31,11 +33,9 @@ export function slidesFromPublished(published: PublishedSlide[]): Slide[] {
 }
 
 export function collectSlides(notes: (SpeakerNote | null)[] = []): Slide[] {
-	const pages = document.querySelectorAll<SVGSVGElement>('.preview-container svg');
-	return Array.from(pages, (page, index) => {
-		const viewBox = page.viewBox.baseVal;
-		const aspectRatio = viewBox && viewBox.height > 0 ? viewBox.width / viewBox.height : defaultAspectRatio;
-		return { markup: page.outerHTML, aspectRatio, note: notes[index] ?? null };
+	return get(previewSvgsStore).map((svg, index) => {
+		const markup = safeSvg(svg);
+		return { markup, aspectRatio: aspectRatioOf(markup), note: notes[index] ?? null };
 	});
 }
 
