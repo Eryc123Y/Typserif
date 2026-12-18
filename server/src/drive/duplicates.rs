@@ -123,6 +123,11 @@ pub async fn duplicate_document(
 
     let copy_id = Uuid::new_v4().to_string();
     let folder_id = destination_folder(&document.owner_id, &document.folder_id, &user_id);
+    let title = if crate::compile::latex::is_drawing(&document) {
+        crate::drive::drawing_names::free_title(&state, &user_id, folder_id.as_deref(), &copy_name(&document.title)).await
+    } else {
+        copy_name(&document.title)
+    };
     let mut transaction = state.db.begin().await.map_err(internal_error)?;
 
     sqlx::query(sql(
@@ -132,7 +137,7 @@ pub async fn duplicate_document(
     .bind(&copy_id)
     .bind(&user_id)
     .bind(&folder_id)
-    .bind(copy_name(&document.title))
+    .bind(&title)
     .bind(&content)
     .bind(&id)
     .execute(&mut *transaction)

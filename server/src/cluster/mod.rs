@@ -21,6 +21,7 @@ pub enum ClusterEvent {
     RevokeLogin { login_session_id: String },
     DeviceNotification { user_id: String, event: DeviceEvent },
     PreviewFilesChanged { event: DeviceEvent },
+    PreviewDrawingChanged { owner_id: String },
     ReloadThemes { owner_id: Option<String> },
     ReloadSettings,
     LoginFailure { scope: String, account: String, ip_address: String, max_failures: u32, lockout_seconds: u64 },

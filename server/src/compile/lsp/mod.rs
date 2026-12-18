@@ -215,7 +215,7 @@ pub async fn lsp_handler(
         return too_many_sessions();
     };
 
-    let files = crate::drive::documents::assets::compile_files(&state, &document, role, &user_id).await;
+    let files = crate::drive::documents::assets::compile_files(&state, &document, role, &user_id, None).await.files;
     let saved_text = crate::drive::documents::saved_text(&state, &document.id).await;
     let package_account = reader_account(&document.owner_id, role, &user_id);
     let packages = crate::packages::imports::load_imported(&state, &package_account, &[saved_text.as_str()]).await;

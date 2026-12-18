@@ -160,6 +160,7 @@ pub fn key(input: &ProjectInput) -> Option<String> {
         hash_len_prefixed(&mut hasher, package.as_bytes());
         hash_files(&mut hasher, &input.packages[package]);
     }
+    hash_files(&mut hasher, &input.inputs);
     Some(to_hex(hasher.finalize().as_slice()))
 }
 

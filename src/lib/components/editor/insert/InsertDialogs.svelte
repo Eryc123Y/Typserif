@@ -41,8 +41,8 @@
         if ($editorViewStore) insertAtCursor($editorViewStore, insertion);
     }
 
-    function insertAsBlock(block: string) {
-        if ($editorViewStore) insertBlock($editorViewStore, block);
+    function insertAsBlock(block: string, importLine?: string) {
+        if ($editorViewStore) insertBlock($editorViewStore, block, importLine);
         close();
     }
 
@@ -76,10 +76,14 @@
             alert((await response.text()) || 'The drawing could not be made');
             return;
         }
-        const drawing = await response.json();
+        const drawing: { id: string; title?: string } = await response.json();
+        const drawingTitle = drawing.title ?? name;
         window.open(`/drawing/${drawing.id}`, '_blank', 'noopener');
-        const fileName = imageFileName(name, tableSyntax === 'latex' ? 'png' : 'svg');
-        insertAsBlock(imageFormat.build(fileName, imageFormat.defaultWidth));
+        if (imageFormat.buildDrawing) {
+            insertAsBlock(imageFormat.buildDrawing(drawingTitle, imageFormat.defaultWidth), imageFormat.drawingImport);
+            return;
+        }
+        insertAsBlock(imageFormat.build(imageFileName(drawingTitle, 'png'), imageFormat.defaultWidth));
     }
 
     function saveTable(grid: TableGrid) {

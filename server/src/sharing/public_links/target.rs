@@ -65,9 +65,10 @@ async fn document_input(state: &AppState, document_id: &str) -> Option<ProjectIn
         .ok()??;
     let (document, _) = access::document_role(state, document_id, &Some(owner_id)).await?;
     let text = current_text(state, &document.id).await.unwrap_or_default();
-    let files = crate::drive::documents::assets::compile_files(state, &document, AccessRole::Viewer, &None).await;
+    let files = crate::drive::documents::assets::compile_files(state, &document, AccessRole::Viewer, &None, Some(&text)).await;
     let mut input = latex::document_input(&document, text, files);
     crate::packages::imports::attach_imported(state, &mut input, "").await;
+    crate::drive::drawing_images::resolve(state, &mut input).await;
     Some(input)
 }
 
@@ -80,7 +81,9 @@ async fn project_input(state: &AppState, project_id: &str) -> Option<ProjectInpu
     .await
     .ok()??;
     let reader = crate::drive::projects::ProjectReader::Collaborator(None);
-    Some(crate::drive::projects::assemble_project(state, &project, HashMap::new(), reader).await)
+    let mut input = crate::drive::projects::assemble_project(state, &project, HashMap::new(), reader).await;
+    crate::drive::drawing_images::resolve(state, &mut input).await;
+    Some(input)
 }
 
 pub async fn compile_input(state: &AppState, target: &LinkTarget) -> Option<ProjectInput> {

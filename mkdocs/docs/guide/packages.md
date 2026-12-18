@@ -16,6 +16,8 @@ The first part is the namespace of the person or team who published the package,
 
 Packages published before namespaces were added can still be imported as `@typstdrive/my-letter:0.1.0`, so existing documents keep working.
 
+The `typserif` namespace holds packages that come with Typserif, such as `@typserif/utils:0.1.0`, which shows [drawings](drawings.md#using-a-drawing-in-a-document) by their path.
+
 Expand **Versions** to use an older version.
 
 Packages from the public [Typst Universe](https://typst.app/universe/) work too, with the usual `@preview` name.

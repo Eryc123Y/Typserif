@@ -28,23 +28,27 @@ Choose **Version history** in the drawing's menu. A version is saved when people
 
 ## Using a drawing in a document
 
-Every drawing can be used as a picture, named after the drawing: the drawing **Math** is `Math.svg`. Spaces and characters such as `/` become `-`. Nothing extra appears in your drive; the picture is made from the latest version of the drawing each time the document compiles.
+A Typst document or project finds a drawing by its place in the drive: its folders and its title, such as `School/Math` for the drawing **Math** in the folder **School**. A leading slash is allowed too: `/School/Math` is the same drawing. Because of this, two drawings in the same folder cannot have the same title: a new drawing gets a number, such as **Math (2)**, and renaming or moving a drawing onto a title that is taken is refused. Documents that are open show a drawing's new picture as soon as it is saved. Nothing extra appears in your drive; the picture is made from the latest version of the drawing each time the document compiles.
 
-The easiest way is **Insert → Image** in the editor, or `/image`: drawings are listed under **Drawings**. To start a new figure while writing, choose **Insert → New drawing** or `/new drawing`: the drawing opens in a new tab and its picture is already in your document. Or write it yourself:
+The easiest way is **Insert → Image** in the editor, or `/image`: drawings are listed under **Drawings**. To start a new figure while writing, choose **Insert → New drawing** or `/new drawing`: the drawing opens in a new tab and its picture is already in your document. Both use `drawing` from the `@typserif/utils` package, which comes with Typserif, and add its import at the top of the file when it is missing. `drawing` takes the same arguments as `image`:
 
 ```typst
-#image("Math.svg", width: 80%)
+#import "@typserif/utils:0.1.0": drawing
+
+#drawing("School/Math", width: 80%)
 ```
 
-LaTeX cannot use SVG pictures. Choose **Also keep a PNG version (for LaTeX)** in the drawing's menu, then:
+Typserif sends a drawing to Typst only when `drawing` from the package asks for it, so a document that shows no drawings gets none. The path may be put together from pieces, such as `"School/" + name`, and you may import `drawing` under another name. A function of your own that is also called `drawing` does not send anything. Each drawing is in `sys.inputs` once, under its path with a leading slash and followed by `.drawing`, such as `/School/Math.drawing`, but only after `drawing` has asked for it.
+
+LaTeX cannot use `sys.inputs` or SVG pictures, so LaTeX documents use the drawing as a file named after its title: the drawing **Math** is `Math.png`, and spaces and characters such as `/` become `-`. Choose **Also keep a PNG version (for LaTeX)** in the drawing's menu, then:
 
 ```latex
 \includegraphics[width=0.8\linewidth]{Math.png}
 ```
 
-The drawing's menu shows the name to use. If you rename the drawing, change the name in documents that use it.
+The drawing's menu shows what to write. If you rename or move the drawing, change its path in documents that use it.
 
-Documents and projects can use the drawings of their owner: your drawings in your documents, a team's drawings in the team's documents. People who can edit a document only see drawings that are shared with them; people who read it see the drawings it uses. A file in a project with the same name takes the place of the drawing.
+Documents and projects can use the drawings of their owner: your drawings in your documents, a team's drawings in the team's documents. People who can edit a document only see drawings that are shared with them; people who read it see the drawings it uses.
 
 Pictures saved by earlier versions of Typserif as separate `.svg` and `.png` files in your drive are moved to the trash the next time you open the drawing.
 

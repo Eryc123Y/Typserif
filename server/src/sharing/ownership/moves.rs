@@ -252,5 +252,7 @@ pub async fn transfer_item(
     }
     swap_membership(&mut transaction, kind, item_id, previous_owner_id, new_owner_id).await?;
 
-    transaction.commit().await.map_err(internal_error)
+    transaction.commit().await.map_err(internal_error)?;
+    crate::drive::drawing_names::rename_clashes(state, new_owner_id).await;
+    Ok(())
 }

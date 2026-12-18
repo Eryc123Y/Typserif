@@ -93,6 +93,9 @@ pub async fn visible_version_id(state: &AppState, account_id: &str, package: &Pa
 }
 
 pub async fn load_version(state: &AppState, account_id: &str, package: &PackageImport) -> Option<HashMap<String, Vec<u8>>> {
+    if let Some(files) = crate::packages::builtin::files(package) {
+        return Some(files);
+    }
     let version_id = visible_version_id(state, account_id, package).await?;
     let rows = sqlx::query_as::<_, (String, Vec<u8>)>(sql("SELECT path, data FROM package_files WHERE version_id = $1"))
         .bind(&version_id)

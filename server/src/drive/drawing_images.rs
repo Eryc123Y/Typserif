@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{header, StatusCode};
@@ -9,6 +9,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::signed_in::SignedInUser;
+use crate::compile::compiler::ProjectInput;
 use crate::compile::latex::{is_drawing, DRAWING_LANGUAGE};
 use crate::db::{sql, timestamp_now};
 use crate::sharing::access::{self, AccessRole};
@@ -148,6 +149,7 @@ async fn store_export(state: &AppState, user_id: String, document_id: &str, svg:
         .execute(&state.db)
         .await
         .map_err(crate::http::server_errors::hidden)?;
+    crate::compile::live::changes::drawing_changed(state, &document.owner_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -258,17 +260,129 @@ pub async fn serve_public_image(State(state): State<AppState>, Path(file): Path<
     image_response(format, bytes)
 }
 
+/// The ending of the `sys.inputs` key that holds a drawing's SVG image, as in
+/// `sys.inputs.at("Folder/My drawing.drawing")`.
+pub const INPUT_SUFFIX: &str = ".drawing";
+
 struct OwnerDrawing {
     id: String,
     title: String,
+    path: String,
     has_png: bool,
 }
 
+fn folder_paths(folders: Vec<(String, Option<String>, String)>) -> HashMap<String, String> {
+    let parents: HashMap<String, (Option<String>, String)> = folders.into_iter().map(|(id, parent, name)| (id, (parent, name))).collect();
+    let mut paths = HashMap::new();
+    for id in parents.keys() {
+        let mut names = Vec::new();
+        let mut current = Some(id.clone());
+        let mut complete = true;
+        while let Some(folder_id) = current {
+            let Some((parent, name)) = parents.get(&folder_id) else {
+                complete = false;
+                break;
+            };
+            if names.len() > parents.len() {
+                complete = false;
+                break;
+            }
+            names.push(name.trim().to_string());
+            current = parent.clone();
+        }
+        if complete {
+            names.reverse();
+            paths.insert(id.clone(), names.join("/"));
+        }
+    }
+    paths
+}
+
+fn drawing_path(folder: Option<&str>, title: &str) -> String {
+    match folder {
+        Some(folder) => format!("{folder}/{}", title.trim()),
+        None => title.trim().to_string(),
+    }
+}
+
+/// The `sys.inputs` key under which a drawing's SVG image is passed to Typst, such as
+/// `/Folder/My drawing.drawing` for the drawing at `Folder/My drawing`.
+pub fn input_key(path: &str) -> String {
+    format!("/{}{INPUT_SUFFIX}", path.strip_prefix('/').unwrap_or(path))
+}
+
+/// The label of the `metadata` that the `utils` package's `drawing` helper places for
+/// each drawing it shows, holding the drawing's `sys.inputs` key.
+pub const REQUEST_LABEL: &str = "typserif-drawing";
+
+/// The `sys.inputs` key listing, one per line, the drawing keys the server looked up.
+/// The helper reports a missing drawing only for keys on this list; for any other key it
+/// shows nothing, so a first compile can find out which drawings to look up.
+pub const LOOKED_UP_INPUT: &str = "typserif/drawings";
+
+/// Only sources that import the `utils` package can show drawings.
+const UTILS_IMPORT: &str = "@typserif/utils";
+
+/// Whose drawings a compile may show, and who reads them: `reader` is `None` when the
+/// reader may open all of the owner's drawings.
+#[derive(Clone, Debug)]
+pub struct DrawingSource {
+    pub owner_id: String,
+    pub reader: Option<String>,
+}
+
+pub fn may_show_drawings(input: &ProjectInput) -> bool {
+    input.drawings.is_some()
+        && input
+            .files
+            .iter()
+            .any(|(path, data)| path.ends_with(".typ") && std::str::from_utf8(data).is_ok_and(|text| text.contains(UTILS_IMPORT)))
+}
+
+/// The `sys.inputs` for the drawings with these keys: each drawing the reader may open
+/// once, under its key, plus the list of keys looked up.
+pub async fn lookup(state: &AppState, source: &DrawingSource, keys: &BTreeSet<String>) -> HashMap<String, Vec<u8>> {
+    let mut inputs = HashMap::new();
+    if keys.is_empty() {
+        return inputs;
+    }
+    for drawing in owner_drawings(state, &source.owner_id).await {
+        let key = input_key(&drawing.path);
+        if !keys.contains(&key) || inputs.contains_key(&key) || !can_open(state, &drawing.id, source.reader.as_deref()).await {
+            continue;
+        }
+        if let Some(bytes) = export_bytes(state, &drawing.id, ImageFormat::Svg).await {
+            inputs.insert(key, bytes);
+        }
+    }
+    let listed: Vec<&str> = keys.iter().map(String::as_str).collect();
+    inputs.insert(LOOKED_UP_INPUT.to_string(), listed.join("\n").into_bytes());
+    inputs
+}
+
+/// Gives the input the drawings it shows. Which drawings those are is only known by
+/// running the helper, so a first compile without drawings collects the keys the helper
+/// asks for; sources that do not import the `utils` package skip it.
+pub async fn resolve(state: &AppState, input: &mut ProjectInput) {
+    let Some(source) = input.drawings.clone().filter(|_| may_show_drawings(input)) else {
+        return;
+    };
+    let probe = input.clone();
+    let keys = crate::compile::compiler::run_blocking(move |compiler| compiler.drawing_requests(probe)).await.unwrap_or_default();
+    input.inputs.extend(lookup(state, &source, &keys.into_iter().collect()).await);
+}
+
 async fn owner_drawings(state: &AppState, owner_id: &str) -> Vec<OwnerDrawing> {
-    sqlx::query_as::<_, (String, String, i64)>(sql(
-        "SELECT d.id, d.title, CAST(CASE WHEN e.png IS NULL THEN 0 ELSE 1 END AS BIGINT) FROM documents d \
+    let folders = sqlx::query_as::<_, (String, Option<String>, String)>(sql("SELECT id, parent_id, name FROM folders WHERE owner_id = $1 AND deleted_at IS NULL"))
+        .bind(owner_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+    let folders = folder_paths(folders);
+    sqlx::query_as::<_, (String, Option<String>, String, i64)>(sql(
+        "SELECT d.id, d.folder_id, d.title, CAST(CASE WHEN e.png IS NULL THEN 0 ELSE 1 END AS BIGINT) FROM documents d \
          LEFT JOIN drawing_exports e ON e.document_id = d.id \
-         WHERE d.owner_id = $1 AND d.deleted_at IS NULL AND d.language = $2 ORDER BY d.title",
+         WHERE d.owner_id = $1 AND d.deleted_at IS NULL AND d.language = $2 ORDER BY d.title, d.created_at",
     ))
     .bind(owner_id)
     .bind(DRAWING_LANGUAGE)
@@ -276,7 +390,13 @@ async fn owner_drawings(state: &AppState, owner_id: &str) -> Vec<OwnerDrawing> {
     .await
     .unwrap_or_default()
     .into_iter()
-    .map(|(id, title, has_png)| OwnerDrawing { id, title, has_png: has_png != 0 })
+    .filter_map(|(id, folder_id, title, has_png)| {
+        let folder = match folder_id {
+            Some(folder_id) => Some(folders.get(&folder_id)?.as_str()),
+            None => None,
+        };
+        Some(OwnerDrawing { path: drawing_path(folder, &title), id, title, has_png: has_png != 0 })
+    })
     .collect()
 }
 
@@ -292,7 +412,9 @@ pub fn reader_for(owner_id: &str, role: AccessRole, user_id: &Option<String>) ->
     if reads_everything { None } else { user_id.clone() }
 }
 
-pub async fn compile_images(state: &AppState, owner_id: &str, sources: &[&str], reader: Option<&str>) -> HashMap<String, Vec<u8>> {
+/// LaTeX has no `sys.inputs`, so LaTeX sources still find drawings as files named after
+/// the drawing's title, such as `My-drawing.png`.
+pub async fn latex_images(state: &AppState, owner_id: &str, sources: &[&str], reader: Option<&str>) -> HashMap<String, Vec<u8>> {
     let mut images = HashMap::new();
     for drawing in owner_drawings(state, owner_id).await {
         let formats: &[ImageFormat] = if drawing.has_png { &[ImageFormat::Svg, ImageFormat::Png] } else { &[ImageFormat::Svg] };
@@ -322,6 +444,7 @@ pub struct ImagesQuery {
 pub struct DrawingImage {
     pub id: String,
     pub title: String,
+    pub path: String,
     pub svg_name: String,
     pub png_name: Option<String>,
 }
@@ -350,14 +473,59 @@ pub async fn list_images(
             png_name: drawing.has_png.then(|| image_name(&drawing.title, ImageFormat::Png)),
             id: drawing.id,
             title: drawing.title,
+            path: drawing.path,
         });
     }
     Ok(Json(images))
 }
 
+#[derive(Serialize)]
+pub struct DrawingReference {
+    path: String,
+}
+
+pub async fn drawing_reference(
+    State(state): State<AppState>,
+    SignedInUser(user_id): SignedInUser,
+    Path(document_id): Path<String>,
+) -> Result<Json<DrawingReference>, ApiError> {
+    let (document, _) = access::document_role(&state, &document_id, &Some(user_id)).await.ok_or_else(not_found)?;
+    if !is_drawing(&document) {
+        return Err(not_found());
+    }
+    owner_drawings(&state, &document.owner_id)
+        .await
+        .into_iter()
+        .find(|drawing| drawing.id == document.id)
+        .map(|drawing| Json(DrawingReference { path: drawing.path }))
+        .ok_or_else(not_found)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{image_name, ImageFormat};
+    use super::{folder_paths, image_name, input_key, ImageFormat};
+
+    #[test]
+    fn folder_paths_follow_parents() {
+        let folders = vec![
+            ("a".to_string(), None, "School".to_string()),
+            ("b".to_string(), Some("a".to_string()), " Math ".to_string()),
+            ("c".to_string(), Some("gone".to_string()), "Orphan".to_string()),
+            ("x".to_string(), Some("y".to_string()), "X".to_string()),
+            ("y".to_string(), Some("x".to_string()), "Y".to_string()),
+        ];
+        let paths = folder_paths(folders);
+        assert_eq!(paths.get("a").map(String::as_str), Some("School"));
+        assert_eq!(paths.get("b").map(String::as_str), Some("School/Math"));
+        assert!(!paths.contains_key("c"));
+        assert!(!paths.contains_key("x"));
+    }
+
+    #[test]
+    fn keys_have_one_leading_slash() {
+        assert_eq!(input_key("Folder/My file"), "/Folder/My file.drawing");
+        assert_eq!(input_key("/Folder/My file"), "/Folder/My file.drawing");
+    }
 
     #[test]
     fn names_match_the_web_app() {
@@ -367,4 +535,5 @@ mod tests {
         assert_eq!(image_name("a // b", ImageFormat::Svg), "a---b.svg");
         assert_eq!(image_name("   ", ImageFormat::Svg), "drawing.svg");
     }
+
 }

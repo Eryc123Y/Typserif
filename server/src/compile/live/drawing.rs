@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use typst_layout::Page;
 
-use crate::compile::compiler::{compile_paged, export_svg_pages, extract_stats, run_blocking, svg_options, CompileFailure, CompiledDocument, DocumentStats, ProjectInput};
+use crate::compile::compiler::{compile_paged, export_svg_pages, extract_stats, requested_drawings, run_blocking, svg_options, CompileFailure, CompiledDocument, DocumentStats, ProjectInput};
 use crate::compile::positions::with_utf16_ranges;
 use crate::compile::prepared_files::{PreparedFiles, SourceCache};
 use crate::compile::render::{self, RenderFailure};
@@ -27,12 +27,14 @@ pub struct LiveCompile {
     pub stats: DocumentStats,
     pub notes: Option<Vec<Option<Note>>>,
     pub compiled: Option<CompiledDocument>,
+    /// The drawings the `utils` package's `drawing` helper asked for.
+    pub drawings: Vec<String>,
 }
 
 pub async fn compile_latex(input: ProjectInput) -> Result<LiveCompile, RenderFailure> {
     let preview = render::preview(input).await?;
     let pages = preview.svgs.into_iter().map(|svg| LivePage { key: typst::utils::hash128(svg.as_str()), svg: Some(svg) }).collect();
-    Ok(LiveCompile { pages, stats: preview.stats, notes: preview.notes, compiled: None })
+    Ok(LiveCompile { pages, stats: preview.stats, notes: preview.notes, compiled: None, drawings: Vec::new() })
 }
 
 pub async fn compile(input: LiveInput, drawn: HashSet<u128>) -> Result<LiveCompile, RenderFailure> {
@@ -62,5 +64,6 @@ fn compile_and_draw(input: LiveInput, drawn: &HashSet<u128>) -> Result<LiveCompi
 
     let stats = extract_stats(&document);
     let notes = page_notes(&world, &document);
-    Ok(LiveCompile { pages, stats, notes, compiled: Some(CompiledDocument { world, document }) })
+    let drawings = requested_drawings(&document);
+    Ok(LiveCompile { pages, stats, notes, compiled: Some(CompiledDocument { world, document }), drawings })
 }

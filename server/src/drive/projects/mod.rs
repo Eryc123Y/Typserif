@@ -183,11 +183,16 @@ pub async fn assemble_project(
         ProjectReader::Owner => None,
         ProjectReader::Collaborator(user_id) => user_id,
     };
-    let drawings = crate::drive::drawing_images::compile_images(state, &project.owner_id, &all_sources, drawing_reader).await;
-    for (path, data) in drawings {
-        if !project_paths.contains(&path) {
-            files.insert(path, data);
+    let mut drawings = None;
+    if crate::compile::latex::is_latex_path(&project.entrypoint) {
+        let images = crate::drive::drawing_images::latex_images(state, &project.owner_id, &all_sources, drawing_reader).await;
+        for (path, data) in images {
+            if !project_paths.contains(&path) {
+                files.insert(path, data);
+            }
         }
+    } else {
+        drawings = Some(crate::drive::drawing_images::DrawingSource { owner_id: project.owner_id.clone(), reader: drawing_reader.map(str::to_string) });
     }
     let mut library_fonts = HashMap::new();
     crate::fonts::add_library_fonts(state, &project.owner_id, &mut library_fonts).await;
@@ -199,7 +204,7 @@ pub async fn assemble_project(
         ProjectReader::Owner => project.owner_id.clone(),
         ProjectReader::Collaborator(user_id) => user_id.unwrap_or_default().to_string(),
     };
-    let mut input = ProjectInput { entrypoint: project.entrypoint.clone(), files, packages: HashMap::new() };
+    let mut input = ProjectInput { entrypoint: project.entrypoint.clone(), files, packages: HashMap::new(), inputs: HashMap::new(), drawings };
     crate::packages::imports::attach_imported(state, &mut input, &package_account).await;
     input
 }

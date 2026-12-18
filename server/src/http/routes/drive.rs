@@ -45,6 +45,7 @@ pub fn routes() -> Router<AppState> {
         .route("/editor/documents", get(drive::editor_library::list_documents))
         .route("/docs/{id}/drawing-export", put(drive::drawing_images::save_export).layer(upload_limits::file_uploads()))
         .route("/drawings/images", get(drive::drawing_images::list_images))
+        .route("/drawings/{id}/reference", get(drive::drawing_images::drawing_reference))
         .route("/drawings/{id}/{file}", get(drive::drawing_images::serve_image))
         .route("/docs/{id}/comments", get(drive::comments::get_comments).post(drive::comments::add_comment))
         .route("/docs/{id}/versions", get(drive::documents::versions::get_versions).post(drive::documents::versions::create_version))

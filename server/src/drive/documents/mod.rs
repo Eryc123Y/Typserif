@@ -112,12 +112,17 @@ pub async fn create_document(
         initial_text => encode_text_blob(initial_text.unwrap_or(latex::starter_text(language))),
     };
     crate::accounts::storage::ensure_room(&state, &user_id, content.len() as i64).await?;
+    let title = if language == latex::DRAWING_LANGUAGE {
+        crate::drive::drawing_names::free_title(&state, &user_id, payload.folder_id.as_deref(), &payload.title).await
+    } else {
+        payload.title.clone()
+    };
 
     sqlx::query(sql("INSERT INTO documents (id, owner_id, folder_id, title, content, language) VALUES ($1, $2, $3, $4, $5, $6)"))
     .bind(&doc_id)
     .bind(&user_id)
     .bind(&payload.folder_id)
-    .bind(&payload.title)
+    .bind(&title)
     .bind(&content)
     .bind(language)
     .execute(&state.db)
@@ -187,6 +192,10 @@ pub async fn update_document(
     if let Some(new_public_role) = payload.public_role {
         doc.public_role = crate::sharing::links::parse_public_role(&new_public_role)?;
     }
+    let is_drawing = latex::is_drawing(&doc);
+    if is_drawing {
+        crate::drive::drawing_names::require_free(&state, &user_id, doc.folder_id.as_deref(), &doc.title, Some(&doc.id)).await?;
+    }
 
     sqlx::query(sql("UPDATE documents SET title = $1, folder_id = $2, public_role = $3, updated_at = $4 WHERE id = $5 AND owner_id = $6"))
     .bind(&doc.title)
@@ -207,6 +216,9 @@ pub async fn update_document(
     .map_err(crate::http::server_errors::hidden)?;
 
     crate::sharing::access::revalidate_resource(&state, crate::sharing::access::Resource::Document(id.clone())).await;
+    if is_drawing {
+        crate::compile::live::changes::drawing_changed(&state, &doc.owner_id).await;
+    }
 
     Ok(Json(doc))
 }

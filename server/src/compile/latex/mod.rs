@@ -1,12 +1,12 @@
 pub mod policy;
 pub mod preview;
 
-use std::collections::HashMap;
 
 use axum::http::StatusCode;
 
 use crate::compile::compiler::ProjectInput;
 use crate::drive::models::Document;
+use crate::drive::documents::assets::CompileFiles;
 
 pub const TYPST_LANGUAGE: &str = "typst";
 pub const LATEX_LANGUAGE: &str = "latex";
@@ -59,10 +59,12 @@ pub fn file_extension(language: Option<&str>) -> &'static str {
     }
 }
 
-pub fn document_input(document: &Document, text: String, files: HashMap<String, Vec<u8>>) -> ProjectInput {
-    if is_latex(document) {
-        ProjectInput::single_named("main.tex", text, files)
+pub fn document_input(document: &Document, text: String, files: CompileFiles) -> ProjectInput {
+    let mut input = if is_latex(document) {
+        ProjectInput::single_named("main.tex", text, files.files)
     } else {
-        ProjectInput::single(text, files)
-    }
+        ProjectInput::single(text, files.files)
+    };
+    input.drawings = files.drawings;
+    input
 }

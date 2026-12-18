@@ -1,3 +1,4 @@
+pub mod builtin;
 pub mod handles;
 pub mod imports;
 pub mod manifest;

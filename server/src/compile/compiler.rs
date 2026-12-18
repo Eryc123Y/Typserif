@@ -1,6 +1,7 @@
 use crate::compile::positions;
 use crate::compile::speaker_notes::Note;
 use crate::compile::world::{MemoryWorld, TodayAnswer, UsedResources};
+use crate::drive::drawing_images::{DrawingSource, REQUEST_LABEL};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use typst::diag::{SourceDiagnostic, Warned};
@@ -108,6 +109,11 @@ pub struct ProjectInput {
     pub entrypoint: String,
     pub files: HashMap<String, Vec<u8>>,
     pub packages: HashMap<String, HashMap<String, Vec<u8>>>,
+    /// Values for `sys.inputs`, such as the images of the drawings a document shows.
+    pub inputs: HashMap<String, Vec<u8>>,
+    /// Whose drawings the document may show; `drawing_images::resolve` adds the ones it
+    /// does show to `inputs`.
+    pub drawings: Option<DrawingSource>,
 }
 
 impl ProjectInput {
@@ -118,6 +124,8 @@ impl ProjectInput {
             entrypoint: "main.typ".to_string(),
             files: project_files,
             packages: HashMap::new(),
+            inputs: HashMap::new(),
+            drawings: None,
         }
     }
 
@@ -128,11 +136,13 @@ impl ProjectInput {
             entrypoint: entrypoint.to_string(),
             files: project_files,
             packages: HashMap::new(),
+            inputs: HashMap::new(),
+            drawings: None,
         }
     }
 
     fn into_world(self, enable_html: bool) -> MemoryWorld {
-        MemoryWorld::new_project(self.entrypoint, self.files, self.packages, enable_html)
+        MemoryWorld::new_project(self.entrypoint, self.files, self.packages, self.inputs, enable_html)
     }
 }
 
@@ -159,6 +169,29 @@ fn compiled(input: ProjectInput) -> Option<CompiledDocument> {
     let world = input.into_world(false);
     let document = typst::compile::<PagedDocument>(&world).output.ok()?;
     Some(CompiledDocument { world, document })
+}
+
+/// The `sys.inputs` keys of the drawings that the `utils` package's `drawing` helper was
+/// asked to show, read from the `metadata` it places. Only the helper itself places it,
+/// so a function of the user's that is also called `drawing` asks for nothing.
+pub fn requested_drawings(document: &PagedDocument) -> Vec<String> {
+    use typst::foundations::{Label, Selector, Value};
+    use typst::introspection::Introspector;
+    let Some(label) = Label::new(typst::utils::PicoStr::intern(REQUEST_LABEL)) else {
+        return Vec::new();
+    };
+    let mut keys: Vec<String> = document
+        .introspector()
+        .query(&Selector::Label(label))
+        .iter()
+        .filter_map(|content| match content.get_by_name("value").ok()? {
+            Value::Str(key) => Some(key.to_string()),
+            _ => None,
+        })
+        .collect();
+    keys.sort();
+    keys.dedup();
+    keys
 }
 
 pub type CompileFailure = Vec<(SourceDiagnostic, Option<std::ops::Range<usize>>)>;
@@ -274,6 +307,12 @@ where
 }
 
 impl TypstCompiler {
+    /// Compiles without drawings to find out which drawings the document shows.
+    pub fn drawing_requests(&self, mut input: ProjectInput) -> Vec<String> {
+        input.inputs.retain(|key, _| !key.ends_with(crate::drive::drawing_images::INPUT_SUFFIX) && key != crate::drive::drawing_images::LOOKED_UP_INPUT);
+        paged_document(input).map(|document| requested_drawings(&document)).unwrap_or_default()
+    }
+
     pub fn used_resources(&self, input: ProjectInput) -> UsedResources {
         let world = input.into_world(false);
         let _ = typst::compile::<PagedDocument>(&world);
@@ -431,5 +470,63 @@ impl TypstCompiler {
                     .collect())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::{paged_document, ProjectInput, TypstCompiler};
+    use crate::drive::drawing_images::LOOKED_UP_INPUT;
+
+    const DRAWING: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="red"/></svg>"#;
+
+    fn with_utils(text: &str) -> ProjectInput {
+        let mut input = ProjectInput::single(text.to_string(), HashMap::new());
+        input.packages.extend([("typserif/utils:0.1.0".to_string(), crate::packages::builtin::files(&crate::packages::imports::PackageImport::new("typserif", "utils", "0.1.0")).unwrap())]);
+        input
+    }
+
+    fn with_drawing(text: &str) -> ProjectInput {
+        let mut input = with_utils(text);
+        input.inputs.insert("/Folder/My file.drawing".to_string(), DRAWING.as_bytes().to_vec());
+        input.inputs.insert(LOOKED_UP_INPUT.to_string(), b"/Folder/My file.drawing\n/Folder/Other.drawing".to_vec());
+        input
+    }
+
+    const IMPORT: &str = "#import \"@typserif/utils:0.1.0\": drawing\n";
+
+    #[test]
+    fn drawings_arrive_as_input_bytes() {
+        assert!(paged_document(with_drawing(r#"#image(sys.inputs.at("/Folder/My file.drawing"), width: 2cm)"#)).is_ok());
+    }
+
+    #[test]
+    fn the_utils_package_shows_drawings_by_path_with_or_without_a_slash() {
+        let text = format!("{IMPORT}#drawing(\"Folder/My file\", width: 2cm)\n#drawing(\"Folder/My file.drawing\")\n#drawing(\"/Folder/My file\")");
+        assert!(paged_document(with_drawing(&text)).is_ok());
+    }
+
+    #[test]
+    fn a_missing_drawing_names_its_path() {
+        let text = format!("{IMPORT}#drawing(\"Folder/Other\")");
+        let errors = paged_document(with_drawing(&text)).expect_err("the drawing is missing");
+        assert!(errors.iter().any(|(diagnostic, _)| diagnostic.message.contains("\"Folder/Other\"")));
+    }
+
+    #[test]
+    fn only_the_helper_asks_for_drawings() {
+        let text = format!(
+            "{IMPORT}#import \"@typserif/utils:0.1.0\" as utils\n#drawing(\"Folder/My file\")\n#let shown = drawing\n#shown(\"/Folder/Aliased.drawing\")\n#context utils.drawing(\"In context\")\n#[#let drawing(path) = path\n#drawing(\"Folder/Shadowed\")]\n\"Folder/Just text\""
+        );
+        let requests = TypstCompiler.drawing_requests(with_utils(&text));
+        assert_eq!(requests, vec!["/Folder/Aliased.drawing", "/Folder/My file.drawing", "/In context.drawing"]);
+    }
+
+    #[test]
+    fn drawings_not_looked_up_yet_compile_without_errors() {
+        let text = format!("{IMPORT}#drawing(\"Folder/Unknown\")");
+        assert!(paged_document(with_utils(&text)).is_ok());
     }
 }

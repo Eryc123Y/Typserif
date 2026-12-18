@@ -10,7 +10,7 @@
     let { library, format, onInsert, onClose }: {
         library: ImageLibrary;
         format: ImageCodeFormat;
-        onInsert: (code: string) => void;
+        onInsert: (code: string, importLine?: string) => void;
         onClose: () => void;
     } = $props();
 
@@ -46,14 +46,14 @@
         tileElements[highlighted]?.scrollIntoView({ block: 'nearest' });
     });
 
-    async function runBusy(message: string, task: () => Promise<string>) {
+    async function runBusy(message: string, task: () => Promise<string>, build = format.build, importLine?: string) {
         if (busyMessage) return;
         busyMessage = message;
         errorMessage = '';
         try {
-            const imageCode = format.build(await task(), width.trim());
+            const imageCode = build(await task(), width.trim());
             const captionText = caption.trim();
-            onInsert(captionText ? format.withCaption(imageCode, captionText) : imageCode);
+            onInsert(captionText ? format.withCaption(imageCode, captionText) : imageCode, importLine);
         } catch (err) {
             errorMessage = (err as Error).message;
         }
@@ -61,7 +61,13 @@
     }
 
     function choose(image: PickerImage) {
-        runBusy(image.section === 'Your drive' ? 'Adding image...' : 'Inserting...', image.choose);
+        const byPath = !!image.drawingPath && !!format.buildDrawing;
+        const build = byPath && format.buildDrawing ? format.buildDrawing : format.build;
+        runBusy(image.section === 'Your drive' ? 'Adding image...' : 'Inserting...', image.choose, build, byPath ? format.drawingImport : undefined);
+    }
+
+    function usableWith(image: PickerImage) {
+        return format.buildDrawing ? !image.drawingFile : !image.drawingPath;
     }
 
     function upload(file: File | undefined) {
@@ -103,7 +109,7 @@
 
     onMount(async () => {
         try {
-            images = await library.load();
+            images = (await library.load()).filter(usableWith);
         } catch (err) {
             errorMessage = (err as Error).message;
         }
