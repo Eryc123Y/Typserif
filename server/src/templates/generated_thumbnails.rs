@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 
 use super::create::clean_path;
 use super::index::Template;
@@ -10,6 +11,30 @@ use crate::packages::imports::PackageImport;
 use crate::AppState;
 
 const THUMBNAIL_SCALE: f32 = 0.5;
+
+fn rendering() -> &'static Mutex<HashSet<String>> {
+    static RENDERING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    RENDERING.get_or_init(Mutex::default)
+}
+
+struct RenderSlot {
+    version_id: String,
+}
+
+impl RenderSlot {
+    fn claim(version_id: &str) -> Option<Self> {
+        let mut busy = rendering().lock().ok()?;
+        busy.insert(version_id.to_string()).then(|| RenderSlot { version_id: version_id.to_string() })
+    }
+}
+
+impl Drop for RenderSlot {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = rendering().lock() {
+            busy.remove(&self.version_id);
+        }
+    }
+}
 
 async fn package_owner(state: &AppState, version_id: &str) -> Option<String> {
     sqlx::query_as::<_, (String,)>(sql("SELECT p.owner_id FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE v.id = $1"))
@@ -52,12 +77,11 @@ async fn stored(state: &AppState, version_id: &str) -> Option<Option<Vec<u8>>> {
         .map(|(thumbnail,)| thumbnail)
 }
 
-/// The PNG of the template's first page, rendered once and kept with the version.
-/// A template that does not compile is remembered as an empty image, so it is not rendered again.
 pub async fn thumbnail(state: &AppState, version_id: &str, package: &PackageImport, template: &Template) -> Option<Vec<u8>> {
     if let Some(thumbnail) = stored(state, version_id).await? {
         return (!thumbnail.is_empty()).then_some(thumbnail);
     }
+    let _slot = RenderSlot::claim(version_id)?;
     let image = render_first_page(state, version_id, package, template).await;
     let _ = sqlx::query(sql("UPDATE package_versions SET thumbnail = $1 WHERE id = $2 AND thumbnail IS NULL"))
         .bind(image.clone().unwrap_or_default())
@@ -67,7 +91,6 @@ pub async fn thumbnail(state: &AppState, version_id: &str, package: &PackageImpo
     image
 }
 
-/// Renders the thumbnail of a freshly published template in the background, so the template list shows it right away.
 pub fn prepare(state: AppState, version_id: String, package: PackageImport) {
     tokio::spawn(async move {
         let Ok(template) = server::find_version(&state, &version_id, &package).await else {
