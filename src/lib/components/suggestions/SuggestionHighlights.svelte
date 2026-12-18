@@ -8,7 +8,7 @@
     import { activeSuggestionStore, currentSuggestionRange, suggestingModeStore, suggestionsStore } from '#lib/ts/review/suggestions';
     import { endLiveDraft, LIVE_DRAFT_ID, liveDraftStore, suggestingHandlers } from '#lib/ts/review/suggestion-drafts';
     import { setSuggestionMarks, suggestingCompartment, type SuggestionMark } from '#lib/ts/editor/suggestion-marks';
-    import { suggestingInput } from '#lib/ts/editor/suggesting-input';
+    import { commitSuggestingComposition, suggestingInput } from '#lib/ts/editor/suggesting-input';
 
     let documentRevision = $state(0);
 
@@ -98,6 +98,7 @@
         const view = $editorViewStore;
         const suggesting = $suggestingModeStore;
         if (!view) return;
+        commitSuggestingComposition(view);
         if (!suggesting) endLiveDraft();
         view.dispatch({ effects: suggestingCompartment.reconfigure(suggesting ? suggestingInput(suggestingHandlers) : []) });
     });

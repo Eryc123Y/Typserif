@@ -1,55 +1,10 @@
-import { Annotation, EditorState, Prec, type Extension, type Transaction } from '@codemirror/state';
+import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { ySyncAnnotation } from 'y-codemirror.next';
+import { compositionTracking, filterComposition } from './suggesting-composition';
+import { deleteDirection, editBetween, isRemoteSync, keepCaret, type SuggestingHandlers } from './suggesting-edits';
 
-export type DeleteDirection = 'backward' | 'forward' | null;
-
-export interface CapturedEdit {
-    from: number;
-    to: number;
-    original: string;
-    replacement: string;
-    direction: DeleteDirection;
-}
-
-export interface SuggestingHandlers {
-    onEdit: (edit: CapturedEdit, state: EditorState) => number | null;
-    onMoveCaret: (step: number, state: EditorState) => boolean;
-    onDeleteInside: (direction: 'backward' | 'forward', state: EditorState) => boolean;
-    onPlaceCaret: (suggestionId: string, offset: number, state: EditorState) => number | null;
-    onSelectionMoved: () => void;
-}
-
-const keepCaret = Annotation.define<boolean>();
-
-function isRemoteSync(transaction: Transaction) {
-    return transaction.annotation(ySyncAnnotation) !== undefined;
-}
-
-function deleteDirection(transaction: Transaction): DeleteDirection {
-    if (transaction.isUserEvent('delete.backward')) return 'backward';
-    if (transaction.isUserEvent('delete.forward')) return 'forward';
-    return null;
-}
-
-function captureEdit(transaction: Transaction): CapturedEdit | null {
-    let from = Infinity;
-    let to = -Infinity;
-    transaction.changes.iterChangedRanges((fromA, toA) => {
-        from = Math.min(from, fromA);
-        to = Math.max(to, toA);
-    });
-    if (!Number.isFinite(from)) return null;
-    const newFrom = transaction.changes.mapPos(from, -1);
-    const newTo = transaction.changes.mapPos(to, 1);
-    return {
-        from,
-        to,
-        original: transaction.startState.doc.sliceString(from, to),
-        replacement: transaction.newDoc.sliceString(newFrom, newTo),
-        direction: deleteDirection(transaction)
-    };
-}
+export type { CapturedEdit, DeleteDirection, SuggestingHandlers } from './suggesting-edits';
+export { commitSuggestingComposition } from './suggesting-composition';
 
 function textOffsetInWidget(widget: HTMLElement, event: MouseEvent) {
     const ownerDocument = widget.ownerDocument as Document & {
@@ -77,8 +32,10 @@ function textOffsetInWidget(widget: HTMLElement, event: MouseEvent) {
 
 function editFilter(handlers: SuggestingHandlers) {
     return EditorState.transactionFilter.of((transaction) => {
+        const composition = filterComposition(transaction, handlers);
+        if (composition) return composition;
         if (!transaction.docChanged || isRemoteSync(transaction)) return transaction;
-        const edit = captureEdit(transaction);
+        const edit = editBetween(transaction.startState.doc, transaction.changes, deleteDirection(transaction));
         if (!edit || edit.original === edit.replacement) return [];
         const cursor = handlers.onEdit(edit, transaction.startState);
         if (cursor === null) return [];
@@ -123,5 +80,5 @@ function selectionWatcher(handlers: SuggestingHandlers) {
 }
 
 export function suggestingInput(handlers: SuggestingHandlers): Extension {
-    return [editFilter(handlers), caretKeys(handlers), widgetClicks(handlers), selectionWatcher(handlers)];
+    return [editFilter(handlers), compositionTracking(), caretKeys(handlers), widgetClicks(handlers), selectionWatcher(handlers)];
 }
