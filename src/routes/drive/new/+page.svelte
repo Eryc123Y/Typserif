@@ -21,6 +21,7 @@
         matchesSource,
         packageSpec,
         sortTemplates,
+        type CreatedKind,
         type TemplateSort,
         type TemplateSource,
         type Template
@@ -79,9 +80,9 @@
         category = 'all';
     }
 
-    async function create(title: string, authors: TemplateAuthor[]) {
+    async function create(title: string, authors: TemplateAuthor[], kind?: CreatedKind) {
         if (!selected) return;
-        const created = await createFromTemplate(selected, title, folderId, authors);
+        const created = await createFromTemplate(selected, title, folderId, authors, kind);
         if (created.authors_filled === false) alert('This template has no author field that could be filled in, so add the authors in the document yourself.');
         goto(createdItemUrl(created));
     }

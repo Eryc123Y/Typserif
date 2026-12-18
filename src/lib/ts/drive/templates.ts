@@ -5,6 +5,7 @@ import type { TemplateAuthor } from '../integrations/orcid';
 export interface Template {
     namespace: string;
     name: string;
+    display_name?: string;
     version: string;
     description: string;
     authors: string[];
@@ -19,6 +20,14 @@ export interface CreatedItem {
     kind: 'document' | 'project';
     id: string;
     authors_filled?: boolean;
+}
+
+export type CreatedKind = CreatedItem['kind'];
+
+export interface TemplateLayout {
+    files: number;
+    can_be_document: boolean;
+    default_kind: CreatedKind;
 }
 
 export type TemplateSort = 'name' | 'recent';
@@ -62,11 +71,17 @@ export function matchesSource(template: Template, source: TemplateSource) {
     return source === 'all' || isServerTemplate(template) === (source === 'server');
 }
 
-export const createFromTemplate = (template: Template, title: string, folderId: string | null, authors: TemplateAuthor[]) =>
+export function fetchTemplateLayout(template: Template) {
+    const params = new URLSearchParams({ namespace: template.namespace, name: template.name, version: template.version });
+    return request<TemplateLayout>(`/api/projects/from-template/layout?${params}`);
+}
+
+export const createFromTemplate = (template: Template, title: string, folderId: string | null, authors: TemplateAuthor[], kind?: CreatedKind) =>
     request<CreatedItem>('/api/projects/from-template', 'POST', {
         namespace: template.namespace,
         name: template.name,
         version: template.version,
+        kind,
         title,
         folder_id: folderId ?? undefined,
         authors
@@ -99,10 +114,14 @@ export function readableName(name: string) {
         .join(' ');
 }
 
+export function templateTitle(template: Template) {
+    return template.display_name || readableName(template.name);
+}
+
 export function matchesQuery(template: Template, query: string) {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return true;
-    const haystack = [template.name, template.namespace, template.description, ...template.keywords, ...template.authors, ...template.categories, ...template.disciplines]
+    const haystack = [template.name, template.display_name ?? '', template.namespace, template.description, ...template.keywords, ...template.authors, ...template.categories, ...template.disciplines]
         .join(' ')
         .toLowerCase();
     return words.every((word) => haystack.includes(word));
@@ -111,7 +130,7 @@ export function matchesQuery(template: Template, query: string) {
 export function sortTemplates(templates: Template[], sort: TemplateSort) {
     const sorted = [...templates];
     if (sort === 'recent') sorted.sort((left, right) => (right.updated_at ?? 0) - (left.updated_at ?? 0));
-    else sorted.sort((left, right) => left.name.localeCompare(right.name));
+    else sorted.sort((left, right) => templateTitle(left).localeCompare(templateTitle(right)));
     return sorted;
 }
 

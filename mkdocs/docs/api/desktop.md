@@ -136,7 +136,8 @@ Only owners and editors can use project versions.
 | `GET` | `/api/desktop/templates/{name}/{version}/thumbnail` | Thumbnail of a Typst Universe template. |
 | `GET` | `/api/desktop/server-templates` | Templates published on this server that the account can see. |
 | `GET` | `/api/desktop/server-templates/{namespace}/{name}/{version}/thumbnail` | Thumbnail of a server template. |
-| `POST` | `/api/desktop/from-template` | Create a document or project from a template. |
+| `POST` | `/api/desktop/from-template` | Create a document or project from a template. Send `kind` as `document` or `project` to choose; left out, a single-file template becomes a document. |
+| `GET` | `/api/desktop/from-template/layout?namespace=&name=&version=` | Whether a template can become a document (`can_be_document`), its number of files and the kind it becomes by default. |
 | `GET` | `/api/desktop/packages` | Packages the account can see. |
 | `GET` | `/api/desktop/packages/{package_id}` | Versions of a package. |
 | `GET` | `/api/desktop/package-files/{namespace}/{name}/{version}` | Every file of a package version, base64-encoded. |

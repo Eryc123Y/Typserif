@@ -1,22 +1,49 @@
 <script lang="ts">
     import { modalCancelClass } from '#lib/ts/ui/modal';
     import Icon from '@iconify/svelte/dist/OfflineIcon.svelte';
-    import { untrack } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import Modal from '../Modal.svelte';
     import ServerTemplateTag from './ServerTemplateTag.svelte';
     import TemplateThumbnail from './TemplateThumbnail.svelte';
     import TemplateAuthorsEditor from './TemplateAuthorsEditor.svelte';
     import { focusOnMount } from '#lib/ts/ui/focus-on-mount';
-    import { categoryLabel, isServerTemplate, packageSpec, readableName, universeUrl, type Template } from '#lib/ts/drive/templates';
+    import {
+        categoryLabel,
+        fetchTemplateLayout,
+        isServerTemplate,
+        packageSpec,
+        templateTitle,
+        universeUrl,
+        type CreatedKind,
+        type Template,
+        type TemplateLayout
+    } from '#lib/ts/drive/templates';
     import { loadSavedAuthors, saveAuthors, type TemplateAuthor } from '#lib/ts/integrations/orcid';
 
     let { template, oncreate, onclose }: {
         template: Template;
-        oncreate: (title: string, authors: TemplateAuthor[]) => Promise<void>;
+        oncreate: (title: string, authors: TemplateAuthor[], kind?: CreatedKind) => Promise<void>;
         onclose: () => void;
     } = $props();
 
-    let title = $state(untrack(() => readableName(template.name)));
+    const kindOptions: { value: CreatedKind; label: string }[] = [
+        { value: 'document', label: 'Document' },
+        { value: 'project', label: 'Project' }
+    ];
+
+    let title = $state(untrack(() => templateTitle(template)));
+    let layout = $state<TemplateLayout | null>(null);
+    let kind = $state<CreatedKind | undefined>(undefined);
+    let leftOutFiles = $derived(layout && kind === 'document' ? layout.files - 1 : 0);
+
+    onMount(async () => {
+        try {
+            layout = await fetchTemplateLayout(template);
+            kind = layout.default_kind;
+        } catch {
+            layout = null;
+        }
+    });
     let authors = $state<TemplateAuthor[]>(loadSavedAuthors());
     let creating = $state(false);
     let problem = $state('');
@@ -29,7 +56,7 @@
         const namedAuthors = authors.filter((author) => author.name.trim());
         saveAuthors(namedAuthors);
         try {
-            await oncreate(title.trim(), namedAuthors);
+            await oncreate(title.trim(), namedAuthors, kind);
         } catch (err) {
             problem = (err as Error).message;
             creating = false;
@@ -37,7 +64,7 @@
     }
 </script>
 
-<Modal title={readableName(template.name)} icon="mdi:view-grid-plus-outline" width="max-w-2xl" {onclose}>
+<Modal title={templateTitle(template)} icon="mdi:view-grid-plus-outline" width="max-w-2xl" {onclose}>
     <div class="grid gap-5 sm:grid-cols-[13rem_1fr]">
         <TemplateThumbnail {template} class="aspect-[3/4] w-full rounded-md border border-[var(--color-line)]" />
 
@@ -75,6 +102,28 @@
                     maxlength="200"
                     class="rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 />
+                {#if layout?.can_be_document}
+                    <span class="mt-2 font-medium text-[var(--color-ink-muted)]">Create as</span>
+                    <div class="flex self-start rounded-lg bg-[var(--color-surface-sunken)] p-0.5 font-medium" role="group" aria-label="Create as">
+                        {#each kindOptions as option (option.value)}
+                            <button
+                                type="button"
+                                onclick={() => (kind = option.value)}
+                                aria-pressed={kind === option.value}
+                                class="rounded-md px-3 py-1.5 transition {kind === option.value
+                                    ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-sm'
+                                    : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'}"
+                            >
+                                {option.label}
+                            </button>
+                        {/each}
+                    </div>
+                    {#if leftOutFiles > 0}
+                        <p class="text-[var(--color-ink-muted)]">
+                            A document holds only the main file, so the template's {leftOutFiles === 1 ? 'other file is' : `${leftOutFiles} other files are`} left out.
+                        </p>
+                    {/if}
+                {/if}
                 <div class="mt-2">
                     <TemplateAuthorsEditor bind:authors />
                 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from '@iconify/svelte/dist/OfflineIcon.svelte';
-    import { thumbnailUrl, type Template } from '#lib/ts/drive/templates';
+    import { templateTitle, thumbnailUrl, type Template } from '#lib/ts/drive/templates';
 
     let { template, class: className = '' }: { template: Template; class?: string } = $props();
 
@@ -11,7 +11,7 @@
     {#if template.has_thumbnail && !failed}
         <img
             src={thumbnailUrl(template)}
-            alt="Preview of {template.name}"
+            alt="Preview of {templateTitle(template)}"
             loading="lazy"
             decoding="async"
             class="h-full w-full object-cover object-top"

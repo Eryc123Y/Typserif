@@ -1,6 +1,7 @@
 mod authors;
 pub mod create;
 mod files;
+pub mod generated_thumbnails;
 pub mod index;
 mod self_imports;
 pub mod server;

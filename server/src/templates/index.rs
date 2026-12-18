@@ -46,6 +46,8 @@ struct IndexTemplate {
 pub struct Template {
     pub namespace: String,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
     pub version: String,
     pub description: String,
     pub authors: Vec<String>,
@@ -60,6 +62,13 @@ pub struct Template {
     pub entrypoint: String,
     #[serde(skip)]
     pub thumbnail_path: Option<String>,
+}
+
+impl Template {
+    /// The name people see: the display name the package sets, or else its package name.
+    pub fn title(&self) -> &str {
+        self.display_name.as_deref().unwrap_or(&self.name)
+    }
 }
 
 struct CachedIndex {
@@ -99,6 +108,7 @@ fn latest_templates(entries: Vec<IndexEntry>) -> Vec<Template> {
             Some(Template {
                 namespace: UNIVERSE_NAMESPACE.to_string(),
                 name: entry.name,
+                display_name: None,
                 version: entry.version,
                 description: entry.description.unwrap_or_default(),
                 authors: entry.authors.iter().map(|author| author_name(author)).filter(|name| !name.is_empty()).collect(),
