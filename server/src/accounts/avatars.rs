@@ -64,7 +64,7 @@ pub async fn avatar_updated_at(state: &AppState, user_id: &str) -> Option<String
 pub async fn get_avatar(
     State(state): State<AppState>,
     jar: SignedCookieJar,
-) -> Result<impl IntoResponse, (StatusCode, String)> {
+) -> Result<impl IntoResponse + use<>, (StatusCode, String)> {
     let user_id = session_user_id(&jar)?;
     avatar_response(&state, &user_id).await
 }
@@ -73,11 +73,11 @@ pub async fn get_user_avatar(
     State(state): State<AppState>,
     _signed_in: crate::accounts::signed_in::SignedInUser,
     Path(user_id): Path<String>,
-) -> Result<impl IntoResponse, (StatusCode, String)> {
+) -> Result<impl IntoResponse + use<>, (StatusCode, String)> {
     avatar_response(&state, &user_id).await
 }
 
-async fn avatar_response(state: &AppState, user_id: &str) -> Result<impl IntoResponse, (StatusCode, String)> {
+async fn avatar_response(state: &AppState, user_id: &str) -> Result<impl IntoResponse + use<>, (StatusCode, String)> {
     let avatar = sqlx::query_as::<_, (Vec<u8>,)>(sql("SELECT data FROM user_avatars WHERE user_id = $1"))
         .bind(user_id)
         .fetch_optional(&state.db)
