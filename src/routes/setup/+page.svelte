@@ -2,6 +2,8 @@
     import { goto } from '$app/navigation';
     import { userStore } from '#lib/ts/account/auth';
     import Icon from '@iconify/svelte/dist/OfflineIcon.svelte';
+    import { typserifMarkUrl } from '#lib/ts/themes/branding';
+    import { darkModeStore } from '#lib/ts/store';
 
     let username = $state('');
     let email = $state('');
@@ -54,7 +56,7 @@
 <div class="min-h-screen flex items-center justify-center px-4 py-16 bg-[var(--color-surface-muted)]">
     <div class="w-full max-w-md">
         <div class="text-center mb-8">
-            <img src="/favicon.png" alt="Typserif" class="mx-auto mb-4 h-24 w-24" />
+            <img src={typserifMarkUrl($darkModeStore)} alt="Typserif" class="mx-auto mb-4 h-24 w-24" />
             <h1 class="text-3xl font-bold text-[var(--color-ink)]">Welcome to Typserif</h1>
             <p class="mt-2 text-[var(--color-ink-muted)]">Create your admin account to get started.</p>
         </div>

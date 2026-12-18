@@ -1,7 +1,6 @@
 import { writable } from 'svelte/store';
 
 export const PROJECT_URL = 'https://github.com/SirBlobby/Typserif';
-const DEFAULT_LOGO_URL = '/favicon.png';
 const PLAIN_MARK_URLS: Record<LogoVariant, string> = { light: '/logo-mark-dark.svg', dark: '/logo-mark-light.svg' };
 
 export type BrandingSettings = {
@@ -60,7 +59,11 @@ export function logoUrl(branding: Branding, variant: LogoVariant = 'light') {
 }
 
 export function faviconUrl(branding: Branding) {
-    return branding.logo_updated_at ? variantUrl('light', branding.logo_updated_at) : DEFAULT_LOGO_URL;
+    return branding.logo_updated_at ? variantUrl('light', branding.logo_updated_at) : null;
+}
+
+export function typserifMarkUrl(dark: boolean) {
+    return PLAIN_MARK_URLS[dark ? 'dark' : 'light'];
 }
 
 export async function loadBranding() {

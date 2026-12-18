@@ -77,7 +77,9 @@
 
 <svelte:head>
 	<title>{$brandingStore.site_name}</title>
-	<link rel="icon" href={faviconUrl($brandingStore)} />
+	{#if faviconUrl($brandingStore)}
+		<link rel="icon" href={faviconUrl($brandingStore)} />
+	{/if}
 	<meta name="description" content={`${$brandingStore.site_name} - ${$brandingStore.tagline}`} />
 	<meta name="theme-color" content={currentColors.background} />
 	<meta property="og:title" content={$brandingStore.site_name} />
