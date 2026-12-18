@@ -1,6 +1,6 @@
-export const RELEASES_URL = 'https://github.com/SirBlobby/Typserif/releases';
+export const RELEASES_URL = 'https://github.com/sudotea/Typserif/releases';
 
-const LATEST_RELEASE_API = 'https://api.github.com/repos/SirBlobby/Typserif/releases/latest';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/sudotea/Typserif/releases/latest';
 const LATEST_RELEASE_CACHE_KEY = 'typserif-latest-release';
 const CACHE_DURATION_MS = 60 * 60 * 1000;
 
