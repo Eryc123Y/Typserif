@@ -1,6 +1,6 @@
 # LaTeX
 
-These endpoints compile LaTeX with [Tectonic](../guide/latex.md), the same engine LaTeX documents use in the editor. They need a key with the `render` scope, and they count toward the same [limits](limits.md) as `POST /v1/render`.
+These endpoints compile LaTeX with [Tectonic](../guide/latex.md), the same engine LaTeX documents use in the editor. They need a key with the `render` scope, and they count toward the same [limits](limits.md) as `POST /v1/render`. LaTeX is off by default, so an administrator has to [turn it on](../admin/latex.md) first.
 
 | Method | Endpoint | Use it for |
 |---|---|---|
@@ -135,7 +135,7 @@ A document that does not compile returns `422 Unprocessable Entity` with the sam
 | Status | Meaning |
 |---|---|
 | `400 Bad Request` | Empty `code` or `math`, an unknown `format`, a `page` of 0, a `scale` outside 0.25 to 4, an invalid package name or `width`. |
-| `403 Forbidden` | An administrator [turned LaTeX off](../admin/latex.md), or the usual key and access problems. |
+| `403 Forbidden` | LaTeX is [turned off](../admin/latex.md) on the server, which is the default, or the usual key and access problems. |
 | `422 Unprocessable Entity` | The LaTeX did not compile, or `page` is past the last page. |
 
 The other status codes are the same as for [`POST /v1/render`](render.md#error-codes).

@@ -140,6 +140,18 @@ Typst keeps in memory what it learnt from earlier compiles, so an edit recompile
 | `TYPST_COMPILE_TIMEOUT_SECONDS` | `120` | How long a compile may take before the request gets an error. Typst cannot be interrupted, so a compile that never ends keeps its slots until the server restarts. |
 | `PREVIEW_MAX_CONNECTIONS_PER_USER` | `40` | How many live previews one account can have open at the same time. Used until an administrator sets it in [Live Preview](../admin/live-preview.md). |
 | `PREVIEW_MAX_CONNECTIONS_PER_ADDRESS` | `200` | The same limit for one address when signed out. Used until an administrator sets it in [Live Preview](../admin/live-preview.md). |
+| `PREVIEW_COMPILE_DELAY_MS` | `0` | How long the live preview waits after a change before compiling, up to 2000. Helps small servers. Used until an administrator sets it in [Live Preview](../admin/live-preview.md). |
+
+### Small servers
+
+On a Raspberry Pi, Orange Pi or a small cloud server:
+
+- Set a compile delay of 200 to 500 ms in [Live Preview](../admin/live-preview.md), or with `PREVIEW_COMPILE_DELAY_MS`. Changes made while it waits are compiled together.
+- Leave `TYPST_MAX_COMPILES` at the number of cores, so compiles do not crowd out live editing.
+- Turn off [editor suggestions](../admin/language-server.md) if the server runs short of memory or processor time. They run a language server for each open editor.
+- Keep [LaTeX](../admin/latex.md) off unless you need it.
+
+The Docker image is built for `amd64` and `arm64`.
 
 ## Typst previews
 
@@ -172,7 +184,7 @@ Owners and editors get completions and go to definition from [tinymist](https://
 
 ## LaTeX
 
-[LaTeX documents](../guide/latex.md) are compiled by [Tectonic](https://tectonic-typesetting.github.io/), which the Docker image includes. Outside Docker, install the static Linux build from the [Tectonic releases](https://github.com/tectonic-typesetting/tectonic/releases), such as `tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz`, and put it on the `PATH`.
+[LaTeX documents](../guide/latex.md) are compiled by [Tectonic](https://tectonic-typesetting.github.io/), which the Docker image includes. LaTeX is off by default: turn it on in **Site Settings → Content → [LaTeX](../admin/latex.md)**. While it is off, Tectonic is not started. Servers that already had LaTeX documents or projects when they updated keep it on. Outside Docker, install the static Linux build from the [Tectonic releases](https://github.com/tectonic-typesetting/tectonic/releases), such as `tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz`, and put it on the `PATH`.
 
 | Setting | Default | What it does |
 |---|---|---|

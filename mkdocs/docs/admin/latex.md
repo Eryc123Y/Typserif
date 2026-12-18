@@ -1,6 +1,6 @@
 # LaTeX
 
-**Site Settings → Content → LaTeX** turns LaTeX support on or off for the whole server. It is on by default.
+**Site Settings → Content → LaTeX** turns LaTeX support on or off for the whole server. It is off by default. Servers that already had LaTeX documents or projects when they updated keep it on.
 
 LaTeX documents are compiled on the server with [Tectonic](../guide/latex.md), which downloads LaTeX packages from the internet the first time a document uses them. Turn LaTeX off if your server should not reach the internet for this, or if your users only write Typst.
 

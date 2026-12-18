@@ -9,7 +9,7 @@
     No. Everything is saved automatically every few seconds. Pressing ++ctrl+s++ saves a named point in the [version history](guide/collaboration.md#version-history) that you can go back to.
 
 ??? question "Can I write LaTeX?"
-    Yes. Pick **LaTeX** as the language when you create a document or project. It is compiled by a real TeX engine, so packages, `\input` and BibTeX bibliographies work. Shell escape and Biber do not. See [LaTeX documents](guide/latex.md). If the LaTeX choices are missing, your administrator has [turned LaTeX off](admin/latex.md).
+    Yes. Pick **LaTeX** as the language when you create a document or project. It is compiled by a real TeX engine, so packages, `\input` and BibTeX bibliographies work. Shell escape and Biber do not. See [LaTeX documents](guide/latex.md). LaTeX is off by default, so if the LaTeX choices are missing, ask your administrator to [turn it on](admin/latex.md).
 
 ??? question "How do I find text inside my documents?"
     Type `doc:` followed by the phrase in the search bar and press ++enter++. See [Searching](guide/drive.md#searching).

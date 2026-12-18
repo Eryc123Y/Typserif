@@ -2,6 +2,9 @@
 
 A LaTeX document is plain text with **commands** that start with a backslash, such as `\section{Introduction}`. You write the text and the commands, and the TeX engine lays out the pages. In Typserif, LaTeX is compiled by [Tectonic](https://tectonic-typesetting.github.io/), a modern TeX engine based on XeTeX.
 
+!!! note
+    LaTeX is off by default. If you cannot create LaTeX documents, ask your administrator to [turn it on](../../admin/latex.md).
+
 ## The shape of every document
 
 Every LaTeX document has two parts: the **preamble**, where you choose the document class and load packages, and the **body**, between `\begin{document}` and `\end{document}`, which holds what you see on the page.

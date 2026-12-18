@@ -2,7 +2,7 @@
 
 ## The preview
 
-The preview on the right shows every page of your document exactly as it will look when exported. The server compiles the document on every change and sends only the pages that changed, so the preview follows your typing almost at once. Everyone looking at the same document sees the same update, and a second tab shows the latest pages straight away.
+The preview on the right shows every page of your document exactly as it will look when exported. The server compiles the document on every change and sends only the pages that changed, so the preview follows your typing almost at once. Everyone looking at the same document sees the same update, and a second tab shows the latest pages straight away. When several people have the same document open with the same access, the server compiles each change once for all of them. On small servers, an administrator can set a [compile delay](../admin/live-preview.md) so the preview waits for a short pause in typing.
 
 - Zoom in and out with the **+** and **-** buttons. Click the zoom percentage for **Fit width**, **Fit page** and set sizes from 50% to 200%. Double-click it to go back to 100%.
 - The page number shows the page you are on. Use the arrows, or type a page number and press ++enter++, to go to another page.

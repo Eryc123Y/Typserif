@@ -9,7 +9,7 @@ LaTeX is compiled on the server by [Tectonic](https://tectonic-typesetting.githu
 New to LaTeX? The [LaTeX guides](../learn/latex/basics.md) teach it from the beginning.
 
 !!! note
-    Administrators can [turn LaTeX off](../admin/latex.md). Then the LaTeX choices are hidden and existing LaTeX documents do not compile.
+    LaTeX is off by default. An administrator [turns it on](../admin/latex.md) in **Site Settings**. While it is off, the LaTeX choices are hidden and existing LaTeX documents do not compile.
 
 ## Creating a LaTeX document
 

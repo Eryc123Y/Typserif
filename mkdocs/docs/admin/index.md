@@ -29,9 +29,9 @@ The pages below follow the groups in the site settings sidebar.
 | [Packages](packages.md) | Control who can publish packages and templates and how big they can be, and see how namespaces work. |
 | [Public links](public-links.md) | Turn public PDFs, slides and speaker views on or off, limit them, and remove any link. |
 | [Citations](citations.md) | Turn reference lookups, ORCID lookups and Zotero sync on or off. |
-| [LaTeX](latex.md) | Turn LaTeX documents, projects and API renders on or off. |
+| [LaTeX](latex.md) | Turn LaTeX documents, projects and API renders on or off. Off by default. |
 | [Editor suggestions](language-server.md) | Turn suggestions in the Typst editor on or off and limit them. |
-| [Live preview](live-preview.md) | Limit how many live previews can be open at once. |
+| [Live preview](live-preview.md) | Limit how many live previews can be open at once, and set a compile delay for small servers. |
 | [ZIP import](zip-import.md) | Turn creating projects from ZIP archives on or off, and set size limits. |
 | [Git](git.md) | Turn Git sync on or off, and decide whether repositories outside GitHub and GitLab are allowed. |
 

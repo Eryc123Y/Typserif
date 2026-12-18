@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="mkdocs/docs/assets/logo.svg" width="96" alt="Typserif logo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="static/logo-mark-light.svg" />
+    <img src="static/logo-mark-dark.svg" width="96" alt="Typserif logo" />
+  </picture>
 </p>
 
 # Typserif
@@ -31,12 +34,12 @@ Full documentation, including a user guide, self-hosting, administration and the
 
 ### Writing
 
-- **Live Preview**: Pages update as you type, with zoom, a resizable split, and a view menu to show the editor and preview, the editor only, or the preview only. Click the preview to jump to its source, or click the text to scroll the preview there.
+- **Live Preview**: Pages update as you type, with zoom, a resizable split, and a view menu to show the editor and preview, the editor only, or the preview only. Click the preview to jump to its source, or click the text to scroll the preview there. People in the same document share one compile for each change.
 - **Typing in the Preview**: In preview-only mode, write on the pages themselves: select text, use the `/` command list and a formatting bar, edit tables and images, and see comments and other people's cursors. Text that comes from code opens in a small source window.
 - **Error Bar**: See what went wrong and on which line, with the code and hints from Typst, and click to go to the mistake.
 - **Editor**: Syntax highlighting for Typst, LaTeX, BibTeX, YAML and TOML, autocompletion, inline errors, auto-closing brackets, a Format document shortcut for Typst and smart features from the tinymist language server.
 - **Formatting Toolbar**: Headings, bold, italic, code, quotes, math, lists, a font picker and page settings.
-- **LaTeX Documents**: Write LaTeX documents and projects with a LaTeX editor and toolbar, compiled on the server by [Tectonic](https://tectonic-typesetting.github.io/), which downloads the packages a document uses. Compiles run in a locked-down sandbox, packages a command needs are added to the preamble for you, and administrators can turn LaTeX off.
+- **LaTeX Documents**: Write LaTeX documents and projects with a LaTeX editor and toolbar, compiled on the server by [Tectonic](https://tectonic-typesetting.github.io/), which downloads the packages a document uses. Compiles run in a locked-down sandbox and packages a command needs are added to the preamble for you. Off by default; administrators turn it on in Site Settings.
 - **Quick Insert**: Images, tables, other documents, symbols and emoji, with an image picker that searches your drive and uploads by button, drop or paste. Drawings can be made from the editor, from built-in or your own templates, with a library shared in your team.
 - **Slash Commands**: Type `/` for a searchable list of formatting, insert, export, view and review actions, or select text and press `/` to apply one to it.
 - **Learn Typst and LaTeX**: Step-by-step guides for both languages in the documentation, with the rendered result under every example.
@@ -90,7 +93,7 @@ Full documentation, including a user guide, self-hosting, administration and the
 - **Branding**: Your own site name, light and dark logos, accent color, tagline and sign-in message.
 - **Virus Scanning**: Every upload can be checked by a ClamAV server before it is saved.
 - **Custom Homepage**: Replace the front page with your own HTML and CSS, filled in with `{{data.site.name}}` style templates, starting from a ready-made page with a live preview.
-- **Admin Tools**: Users, registration rules, sign-in methods, email testing, team limits, storage quotas, document and project version history, editor suggestion limits, live preview limits, ZIP import limits, email themes, package rules, public link rules, citation services, LaTeX support, Git sync, site themes, trash retention, API limits and an audit log.
+- **Admin Tools**: Users, registration rules, sign-in methods, email testing, team limits, storage quotas, document and project version history, editor suggestion limits, live preview limits and compile delay, ZIP import limits, email themes, package rules, public link rules, citation services, LaTeX support, Git sync, site themes, trash retention, API limits and an audit log.
 - **Performance Page**: Uptime, CPU, memory, disk and live-editing activity, with charts of page load, server response, Typst compile, LaTeX compile and live preview times.
 - **Flexible Hosting**: SQLite, PostgreSQL or MySQL/MariaDB with automatic upgrades, plus Redis or Valkey and S3-compatible storage for larger installs.
 

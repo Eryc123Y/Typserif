@@ -31,7 +31,7 @@ Typserif works without an internet connection, but some features reach outside s
 | Service | Used for |
 |---|---|
 | `packages.typst.org` | `@preview` packages, the [template](../guide/templates.md) list and template previews |
-| `relay.fullyjustified.net` and the servers it redirects to | LaTeX packages, downloaded by Tectonic the first time a [LaTeX document](../guide/latex.md) needs them |
+| `relay.fullyjustified.net` and the servers it redirects to | LaTeX packages, downloaded by Tectonic the first time a [LaTeX document](../guide/latex.md) needs them. Only when an administrator has [turned LaTeX on](../admin/latex.md) |
 | `doi.org`, `api.crossref.org` | DOI and arXiv lookups in the [citation tools](../guide/citations.md) |
 | `api.ncbi.nlm.nih.gov` | PubMed and PMC lookups |
 | `api.semanticscholar.org` | Semantic Scholar lookups |
