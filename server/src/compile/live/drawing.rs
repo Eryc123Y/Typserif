@@ -27,7 +27,6 @@ pub struct LiveCompile {
     pub stats: DocumentStats,
     pub notes: Option<Vec<Option<Note>>>,
     pub compiled: Option<CompiledDocument>,
-    /// The drawings the `utils` package's `drawing` helper asked for.
     pub drawings: Vec<String>,
 }
 

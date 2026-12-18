@@ -26,8 +26,6 @@ fn published_seconds(created_at: &str) -> Option<i64> {
     Some(published.and_utc().timestamp())
 }
 
-/// `generated_size` is the length of the thumbnail rendered from the template, or `None` while none was rendered yet.
-/// An empty one means the template could not be rendered, so there is no picture to show.
 fn template_from(package: &PackageImport, manifest: &[u8], created_at: &str, generated_size: Option<i64>) -> Option<Template> {
     let manifest: Manifest = toml::from_str(std::str::from_utf8(manifest).ok()?).ok()?;
     let display_name = manifest.display_name();

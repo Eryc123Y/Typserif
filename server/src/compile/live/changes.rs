@@ -53,8 +53,6 @@ async fn target_owner(state: &AppState, target: &LiveTarget) -> Option<String> {
     sqlx::query_as::<_, (String,)>(crate::db::sql(query)).bind(id).fetch_optional(&state.db).await.ok().flatten().map(|(owner_id,)| owner_id)
 }
 
-/// Reloads the open previews on this server of documents and projects that can use the
-/// owner's drawings, because one of the drawings has a new picture.
 pub async fn notify_drawing_local(state: &AppState, owner_id: &str) {
     for target in watched_targets() {
         if target_owner(state, &target).await.as_deref() == Some(owner_id) {

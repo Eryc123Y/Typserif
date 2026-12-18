@@ -109,10 +109,7 @@ pub struct ProjectInput {
     pub entrypoint: String,
     pub files: HashMap<String, Vec<u8>>,
     pub packages: HashMap<String, HashMap<String, Vec<u8>>>,
-    /// Values for `sys.inputs`, such as the images of the drawings a document shows.
     pub inputs: HashMap<String, Vec<u8>>,
-    /// Whose drawings the document may show; `drawing_images::resolve` adds the ones it
-    /// does show to `inputs`.
     pub drawings: Option<DrawingSource>,
 }
 
@@ -171,9 +168,6 @@ fn compiled(input: ProjectInput) -> Option<CompiledDocument> {
     Some(CompiledDocument { world, document })
 }
 
-/// The `sys.inputs` keys of the drawings that the `utils` package's `drawing` helper was
-/// asked to show, read from the `metadata` it places. Only the helper itself places it,
-/// so a function of the user's that is also called `drawing` asks for nothing.
 pub fn requested_drawings(document: &PagedDocument) -> Vec<String> {
     use typst::foundations::{Label, Selector, Value};
     use typst::introspection::Introspector;
@@ -307,7 +301,6 @@ where
 }
 
 impl TypstCompiler {
-    /// Compiles without drawings to find out which drawings the document shows.
     pub fn drawing_requests(&self, mut input: ProjectInput) -> Vec<String> {
         input.inputs.retain(|key, _| !key.ends_with(crate::drive::drawing_images::INPUT_SUFFIX) && key != crate::drive::drawing_images::LOOKED_UP_INPUT);
         paged_document(input).map(|document| requested_drawings(&document)).unwrap_or_default()

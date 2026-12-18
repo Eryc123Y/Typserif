@@ -1,6 +1,3 @@
-//! Drawings are found by their folder path and title, so no two drawings of an owner may
-//! share a title in the same folder.
-
 use axum::http::StatusCode;
 
 use crate::compile::latex::DRAWING_LANGUAGE;
@@ -47,7 +44,6 @@ pub fn taken_message(title: &str) -> String {
     format!("There is already a drawing called \"{}\" in this folder. Choose another name.", title.trim())
 }
 
-/// Refuses a title that another of the owner's drawings already has in the folder.
 pub async fn require_free(state: &AppState, owner_id: &str, folder_id: Option<&str>, title: &str, except_id: Option<&str>) -> Result<(), ApiError> {
     if clashes(&owner_drawings(state, owner_id).await, folder_id, title, except_id) {
         return Err((StatusCode::CONFLICT, taken_message(title)));
@@ -55,14 +51,10 @@ pub async fn require_free(state: &AppState, owner_id: &str, folder_id: Option<&s
     Ok(())
 }
 
-/// The title itself when it is free in the folder, else the title with the first free
-/// number after it, such as `Sketch (2)`.
 pub async fn free_title(state: &AppState, owner_id: &str, folder_id: Option<&str>, title: &str) -> String {
     first_free(&owner_drawings(state, owner_id).await, folder_id, title, None)
 }
 
-/// Renames drawings that came to share a title with an older drawing in the same folder,
-/// as restoring from the trash or taking over ownership can do.
 pub async fn rename_clashes(state: &AppState, owner_id: &str) {
     let mut siblings = owner_drawings(state, owner_id).await;
     for index in 0..siblings.len() {

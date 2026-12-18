@@ -11,9 +11,7 @@ export interface LibraryImage {
 export interface PickerImage {
     key: string;
     name: string;
-    /** Set on a drawing shown by its path with the `utils` package's `drawing`, as Typst does. */
     drawingPath?: string;
-    /** Set on a drawing's picture used as a named file, as LaTeX does. */
     drawingFile?: boolean;
     section: string;
     sizeBytes: number | null;
@@ -30,7 +28,6 @@ export interface ImageCodeFormat {
     defaultWidth: string;
     build: (path: string, width: string) => string;
     buildDrawing?: (drawingPath: string, width: string) => string;
-    /** The line that makes `buildDrawing`'s code work, added at the top of the file when missing. */
     drawingImport?: string;
     withCaption: (code: string, caption: string) => string;
 }

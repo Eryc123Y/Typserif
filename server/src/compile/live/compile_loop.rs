@@ -36,7 +36,6 @@ pub struct CompileLoop {
     changes: watch::Receiver<ChangeCounts>,
     drafts: watch::Receiver<Option<Drafts>>,
     base: Option<LiveBase>,
-    /// The drawings the last successful compile asked for, which the next base passes.
     drawings: BTreeSet<String>,
     seen_files: u64,
     sources: SourceCache,
@@ -148,8 +147,6 @@ impl CompileLoop {
         Step::Published
     }
 
-    /// The drawings to pass when a compile shows a drawing its base did not look up:
-    /// the helper showed nothing for it, so the compile is redone with the drawing.
     fn drawings_to_add(&self, result: &Result<LiveCompile, RenderFailure>) -> Option<BTreeSet<String>> {
         let (Ok(live), Some(base)) = (result, &self.base) else {
             return None;

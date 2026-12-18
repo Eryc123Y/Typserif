@@ -40,7 +40,6 @@ pub struct CreateFromTemplateRequest {
     pub namespace: Option<String>,
     pub name: String,
     pub version: String,
-    /// What to create. Left out, a template with a single file becomes a document and any other a project.
     #[serde(default)]
     pub kind: Option<CreatedKind>,
     pub title: String,
@@ -174,8 +173,6 @@ async fn load_template(state: &AppState, user_id: &str, namespace: Option<&str>,
     Ok((template, files))
 }
 
-/// A template can become a single document when its main file is its only Typst file.
-/// Anything else in the template, such as images, is left out of the document.
 fn document_file(files: &[TemplateFile], template: &Template) -> Option<usize> {
     let entrypoint = clean_path(&template.entrypoint);
     let typst_files = files.iter().filter(|file| file.path.ends_with(".typ")).count();

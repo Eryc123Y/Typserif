@@ -1,4 +1,3 @@
-/** Whether `source` already imports the names of an `#import "package": names` line. */
 export function hasImport(source: string, importLine: string) {
     const wanted = importLine.match(/^#import\s+"([^":]+):[^"]*"\s*:\s*(.+)$/);
     if (!wanted) return source.includes(importLine);

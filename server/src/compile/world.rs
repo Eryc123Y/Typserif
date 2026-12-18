@@ -19,8 +19,6 @@ use crate::compile::remote_files::RemoteBudget;
 
 type SharedLibrary = Arc<typst::utils::LazyHash<Library>>;
 
-/// The standard library for one set of `sys.inputs`, built once per output kind and
-/// shared by every compile that sees the same inputs.
 #[derive(Default)]
 pub struct Libraries {
     inputs: Option<Dict>,

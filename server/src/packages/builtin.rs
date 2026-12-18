@@ -1,6 +1,3 @@
-//! Packages that come with the server instead of from the package registry. They live in
-//! the reserved `typserif` namespace, so no account can publish over them.
-
 use std::collections::HashMap;
 
 use crate::packages::imports::PackageImport;

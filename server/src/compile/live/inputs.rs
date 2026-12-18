@@ -46,7 +46,6 @@ pub struct LiveBase {
     content: Content,
     can_edit: bool,
     account_names: Vec<String>,
-    /// The drawing keys looked up for this base's `sys.inputs`.
     pub drawings: BTreeSet<String>,
     signature: Signature,
     loaded_at: Instant,
@@ -105,8 +104,6 @@ impl LiveBase {
     }
 }
 
-/// Loads what compiling the target reads besides its texts. `drawings` are the keys of
-/// the drawings to pass, which the compile loop learns from the drawing helper.
 pub async fn load(state: &AppState, target: &LiveTarget, viewer: &Viewer, drafts: Option<Drafts>, drawings: &BTreeSet<String>) -> Option<(LiveBase, Texts)> {
     match target {
         LiveTarget::Document(id) => load_document(state, id, viewer, drafts, drawings).await,

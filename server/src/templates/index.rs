@@ -65,7 +65,6 @@ pub struct Template {
 }
 
 impl Template {
-    /// The name people see: the display name the package sets, or else its package name.
     pub fn title(&self) -> &str {
         self.display_name.as_deref().unwrap_or(&self.name)
     }
