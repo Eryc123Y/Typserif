@@ -46,6 +46,8 @@ LaTeX cannot use `sys.inputs` or SVG pictures, so LaTeX documents use the drawin
 \includegraphics[width=0.8\linewidth]{Math.png}
 ```
 
+Typst documents and projects can still use a drawing as a file named after its title, such as `#image("Math.svg")`, so documents written before `drawing` keep working.
+
 The drawing's menu shows what to write. If you rename or move the drawing, change its path in documents that use it.
 
 Documents and projects can use the drawings of their owner: your drawings in your documents, a team's drawings in the team's documents. People who can edit a document only see drawings that are shared with them; people who read it see the drawings it uses.

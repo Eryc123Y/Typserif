@@ -260,8 +260,6 @@ pub async fn serve_public_image(State(state): State<AppState>, Path(file): Path<
     image_response(format, bytes)
 }
 
-/// The ending of the `sys.inputs` key that holds a drawing's SVG image, as in
-/// `sys.inputs.at("Folder/My drawing.drawing")`.
 pub const INPUT_SUFFIX: &str = ".drawing";
 
 struct OwnerDrawing {
@@ -305,26 +303,16 @@ fn drawing_path(folder: Option<&str>, title: &str) -> String {
     }
 }
 
-/// The `sys.inputs` key under which a drawing's SVG image is passed to Typst, such as
-/// `/Folder/My drawing.drawing` for the drawing at `Folder/My drawing`.
 pub fn input_key(path: &str) -> String {
     format!("/{}{INPUT_SUFFIX}", path.strip_prefix('/').unwrap_or(path))
 }
 
-/// The label of the `metadata` that the `utils` package's `drawing` helper places for
-/// each drawing it shows, holding the drawing's `sys.inputs` key.
 pub const REQUEST_LABEL: &str = "typserif-drawing";
 
-/// The `sys.inputs` key listing, one per line, the drawing keys the server looked up.
-/// The helper reports a missing drawing only for keys on this list; for any other key it
-/// shows nothing, so a first compile can find out which drawings to look up.
 pub const LOOKED_UP_INPUT: &str = "typserif/drawings";
 
-/// Only sources that import the `utils` package can show drawings.
 const UTILS_IMPORT: &str = "@typserif/utils";
 
-/// Whose drawings a compile may show, and who reads them: `reader` is `None` when the
-/// reader may open all of the owner's drawings.
 #[derive(Clone, Debug)]
 pub struct DrawingSource {
     pub owner_id: String,
@@ -339,8 +327,6 @@ pub fn may_show_drawings(input: &ProjectInput) -> bool {
             .any(|(path, data)| path.ends_with(".typ") && std::str::from_utf8(data).is_ok_and(|text| text.contains(UTILS_IMPORT)))
 }
 
-/// The `sys.inputs` for the drawings with these keys: each drawing the reader may open
-/// once, under its key, plus the list of keys looked up.
 pub async fn lookup(state: &AppState, source: &DrawingSource, keys: &BTreeSet<String>) -> HashMap<String, Vec<u8>> {
     let mut inputs = HashMap::new();
     if keys.is_empty() {
@@ -360,16 +346,18 @@ pub async fn lookup(state: &AppState, source: &DrawingSource, keys: &BTreeSet<St
     inputs
 }
 
-/// Gives the input the drawings it shows. Which drawings those are is only known by
-/// running the helper, so a first compile without drawings collects the keys the helper
-/// asks for; sources that do not import the `utils` package skip it.
 pub async fn resolve(state: &AppState, input: &mut ProjectInput) {
     let Some(source) = input.drawings.clone().filter(|_| may_show_drawings(input)) else {
         return;
     };
-    let probe = input.clone();
-    let keys = crate::compile::compiler::run_blocking(move |compiler| compiler.drawing_requests(probe)).await.unwrap_or_default();
-    input.inputs.extend(lookup(state, &source, &keys.into_iter().collect()).await);
+    let keys = match crate::drive::drawing_keys::literal_keys(input) {
+        Some(keys) => keys,
+        None => {
+            let probe = input.clone();
+            crate::compile::compiler::run_blocking(move |compiler| compiler.drawing_requests(probe)).await.unwrap_or_default().into_iter().collect()
+        }
+    };
+    input.inputs.extend(lookup(state, &source, &keys).await);
 }
 
 async fn owner_drawings(state: &AppState, owner_id: &str) -> Vec<OwnerDrawing> {
@@ -412,9 +400,7 @@ pub fn reader_for(owner_id: &str, role: AccessRole, user_id: &Option<String>) ->
     if reads_everything { None } else { user_id.clone() }
 }
 
-/// LaTeX has no `sys.inputs`, so LaTeX sources still find drawings as files named after
-/// the drawing's title, such as `My-drawing.png`.
-pub async fn latex_images(state: &AppState, owner_id: &str, sources: &[&str], reader: Option<&str>) -> HashMap<String, Vec<u8>> {
+pub async fn named_images(state: &AppState, owner_id: &str, sources: &[&str], reader: Option<&str>) -> HashMap<String, Vec<u8>> {
     let mut images = HashMap::new();
     for drawing in owner_drawings(state, owner_id).await {
         let formats: &[ImageFormat] = if drawing.has_png { &[ImageFormat::Svg, ImageFormat::Png] } else { &[ImageFormat::Svg] };

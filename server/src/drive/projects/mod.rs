@@ -183,17 +183,14 @@ pub async fn assemble_project(
         ProjectReader::Owner => None,
         ProjectReader::Collaborator(user_id) => user_id,
     };
-    let mut drawings = None;
-    if crate::compile::latex::is_latex_path(&project.entrypoint) {
-        let images = crate::drive::drawing_images::latex_images(state, &project.owner_id, &all_sources, drawing_reader).await;
-        for (path, data) in images {
-            if !project_paths.contains(&path) {
-                files.insert(path, data);
-            }
+    let images = crate::drive::drawing_images::named_images(state, &project.owner_id, &all_sources, drawing_reader).await;
+    for (path, data) in images {
+        if !project_paths.contains(&path) {
+            files.insert(path, data);
         }
-    } else {
-        drawings = Some(crate::drive::drawing_images::DrawingSource { owner_id: project.owner_id.clone(), reader: drawing_reader.map(str::to_string) });
     }
+    let drawings = (!crate::compile::latex::is_latex_path(&project.entrypoint))
+        .then(|| crate::drive::drawing_images::DrawingSource { owner_id: project.owner_id.clone(), reader: drawing_reader.map(str::to_string) });
     let mut library_fonts = HashMap::new();
     crate::fonts::add_library_fonts(state, &project.owner_id, &mut library_fonts).await;
     for (path, data) in library_fonts {
