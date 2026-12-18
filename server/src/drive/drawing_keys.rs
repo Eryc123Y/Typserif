@@ -9,9 +9,9 @@ const UTILS_IMPORT: &str = "@typserif/utils";
 
 fn literal_paths(text: &str) -> Option<Vec<&str>> {
     let mut paths = Vec::new();
-    let mut accounted = 0;
     for line in text.lines() {
         let mut calls = 0;
+        let mut mentions_in_paths = 0;
         for (index, _) in line.match_indices(LITERAL_CALL) {
             let rest = &line[index + LITERAL_CALL.len()..];
             let (path, after) = rest.split_once('"')?;
@@ -21,17 +21,19 @@ fn literal_paths(text: &str) -> Option<Vec<&str>> {
             }
             paths.push(path);
             calls += 1;
+            mentions_in_paths += path.matches(HELPER_NAME).count();
         }
         if line.contains(UTILS_IMPORT) {
             if line.contains(" as ") {
                 return None;
             }
-            accounted += line.matches(HELPER_NAME).count();
-        } else {
-            accounted += calls;
+            continue;
+        }
+        if line.matches(HELPER_NAME).count() - mentions_in_paths != calls {
+            return None;
         }
     }
-    (accounted == text.matches(HELPER_NAME).count()).then_some(paths)
+    Some(paths)
 }
 
 pub fn literal_keys(input: &ProjectInput) -> Option<BTreeSet<String>> {
@@ -57,6 +59,7 @@ mod tests {
     fn reads_fixed_paths() {
         let text = "#import \"@typserif/utils:0.1.0\": drawing\n#drawing(\"Folder/Plan\", width: 50%)\n#drawing(\"/Sketch.drawing\")";
         assert_eq!(literal_paths(text), Some(vec!["Folder/Plan", "/Sketch.drawing"]));
+        assert_eq!(literal_paths("#drawing(\"My drawing\")"), Some(vec!["My drawing"]));
     }
 
     #[test]
