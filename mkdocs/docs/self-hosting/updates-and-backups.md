@@ -67,9 +67,18 @@ Typserif upgrades its database automatically when it starts. Older versions may 
 
 To stay on a specific version instead of always the newest, replace `latest` in the image name with a version tag from the [releases page](https://github.com/sudotea/Typserif/releases).
 
+## Moving to the sudotea image
+
+From 2.5.2 the repository is [sudotea/Typserif](https://github.com/sudotea/Typserif) and the image is `ghcr.io/sudotea/typserif`. The old image, `ghcr.io/sirblobby/typserif`, gets no new versions.
+
+1. In `docker-compose.yml`, change the image from `ghcr.io/sirblobby/typserif` to `ghcr.io/sudotea/typserif`, keeping the same tag.
+2. Run `docker compose pull` and `docker compose up -d`.
+
+Nothing else changes, and existing data is kept.
+
 ## Moving from TypstDrive
 
-Typserif used to be called TypstDrive. From 2.4.1 the repository is [sudotea/Typserif](https://github.com/sudotea/Typserif) and the image is `ghcr.io/sudotea/typserif`.
+Typserif used to be called TypstDrive. From 2.4.1 the name is Typserif, and from 2.5.2 the image is `ghcr.io/sudotea/typserif`.
 
 1. Make a backup.
 2. In `docker-compose.yml`, change the image to `ghcr.io/sudotea/typserif:latest`.

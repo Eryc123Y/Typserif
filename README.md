@@ -21,7 +21,7 @@
 Typserif is a self-hosted place to write, organize and share [Typst](https://typst.app/) documents in your browser. Write on one side, see the finished pages on the other, and work on the same document with other people at the same time.
 
 > [!NOTE]
-> Typserif used to be called TypstDrive. The repository is now sudotea/Typserif and the Docker image is `ghcr.io/sudotea/typserif`. Existing installs keep their data: see [moving from TypstDrive](https://sudotea.github.io/Typserif/self-hosting/updates-and-backups/#moving-from-typstdrive). Share ideas in [issue #43](https://github.com/sudotea/Typserif/issues/43) or on the [Discord](https://discord.gg/gRsKdTYj7A).
+> Typserif used to be called TypstDrive. The repository is now sudotea/Typserif and the Docker image is `ghcr.io/sudotea/typserif`. Installs that use `ghcr.io/sirblobby/typserif` should [switch to the new image](https://sudotea.github.io/Typserif/self-hosting/updates-and-backups/#moving-to-the-sudotea-image). Existing installs keep their data: see [moving from TypstDrive](https://sudotea.github.io/Typserif/self-hosting/updates-and-backups/#moving-from-typstdrive). Share ideas in [issue #43](https://github.com/sudotea/Typserif/issues/43) or on the [Discord](https://discord.gg/gRsKdTYj7A).
 
 > [!NOTE]
 > Typserif is a community project. It is not affiliated with, endorsed by, or supported by the official Typst project. It uses the open-source Typst compiler, and links to Typst documentation and Typst Universe open the official Typst website. Please report problems on the [Typserif issue tracker](https://github.com/sudotea/Typserif/issues).
