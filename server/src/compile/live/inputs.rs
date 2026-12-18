@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 use super::{LiveTarget, Viewer};
@@ -50,6 +50,7 @@ pub struct LiveBase {
     signature: Signature,
     loaded_at: Instant,
     fonts_version: u64,
+    fingerprint: u128,
 }
 
 fn signature(texts: &Texts, account_names: &[String]) -> Signature {
@@ -70,6 +71,11 @@ impl LiveBase {
 
     pub fn is_latex(&self) -> bool {
         matches!(self.content, Content::Latex(_))
+    }
+
+    pub fn input_key(&self, texts: &Texts) -> u128 {
+        let texts: BTreeMap<&String, &String> = texts.iter().collect();
+        typst::utils::hash128(&(self.fingerprint, self.fonts_version, latex::policy::is_enabled(), texts))
     }
 
     pub async fn current_texts(&self, state: &AppState, drafts: Option<Drafts>) -> Texts {
@@ -119,6 +125,13 @@ async fn add_drawings(state: &AppState, input: &mut ProjectInput, keys: &BTreeSe
     keys.clone()
 }
 
+fn fingerprint(input: &ProjectInput) -> u128 {
+    let files: BTreeMap<&String, &Vec<u8>> = input.files.iter().collect();
+    let packages: BTreeMap<&String, BTreeMap<&String, &Vec<u8>>> = input.packages.iter().map(|(key, files)| (key, files.iter().collect())).collect();
+    let inputs: BTreeMap<&String, &Vec<u8>> = input.inputs.iter().collect();
+    typst::utils::hash128(&(&input.entrypoint, files, packages, inputs))
+}
+
 fn content_of(input: ProjectInput) -> Content {
     if crate::compile::render::is_latex(&input) {
         Content::Latex(input)
@@ -151,6 +164,7 @@ async fn load_document(state: &AppState, document_id: &str, viewer: &Viewer, dra
     let base = LiveBase {
         thumbnail: thumbnail_for(role, drafted, ThumbnailTarget::Document(document.id.clone())),
         source: TextSource::Document { document_id: document.id.clone() },
+        fingerprint: fingerprint(&input),
         content: content_of(input),
         can_edit: role.can_edit(),
         account_names: Vec::new(),
@@ -182,6 +196,7 @@ async fn load_project(state: &AppState, project_id: &str, viewer: &Viewer, draft
         entrypoint: input.entrypoint.clone(),
         thumbnail: thumbnail_for(role, drafted, ThumbnailTarget::Project(project.id.clone())),
         source: TextSource::Project { project_id: project.id.clone(), text_files },
+        fingerprint: fingerprint(&input),
         content: content_of(input),
         can_edit: role.can_edit(),
         signature: signature(&texts, &account_names),

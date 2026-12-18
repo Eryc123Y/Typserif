@@ -8,6 +8,7 @@ pub mod messages;
 pub mod pages;
 pub mod policy;
 pub mod session;
+pub mod shared_compiles;
 pub mod socket;
 pub mod thumbnails;
 

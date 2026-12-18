@@ -75,7 +75,7 @@ async fn preview_response(svgs: Vec<String>, stats: DocumentStats, notes: Option
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Diagnostic {
     pub message: String,
     pub severity: String,

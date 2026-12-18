@@ -40,6 +40,7 @@ const KNOWN_VARIABLES: &[KnownVariable] = &[
     variable("TYPST_COMPILE_TIMEOUT_SECONDS", "Typst", "How long a Typst compile may take before the request gets an error.", Some("120")),
     variable("PREVIEW_MAX_CONNECTIONS_PER_USER", "Typst", "How many live previews one account can have open at once.", Some("40")),
     variable("PREVIEW_MAX_CONNECTIONS_PER_ADDRESS", "Typst", "How many live previews one address can have open at once when signed out.", Some("200")),
+    variable("PREVIEW_COMPILE_DELAY_MS", "Typst", "How long the live preview waits after a change before compiling, to save processor time on small servers.", Some("0")),
     variable("LSP_MAX_SESSIONS", "Typst", "How many tinymist processes the server runs at once.", Some("64")),
     variable("LSP_MAX_SESSIONS_PER_USER", "Typst", "How many tinymist processes one account can use at once.", Some("4")),
     variable("TECTONIC_PATH", "LaTeX", "Path to the tectonic program.", Some("found on the PATH")),

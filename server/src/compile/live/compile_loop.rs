@@ -5,13 +5,14 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use super::changes::{self, ChangeCounts};
-use super::drawing::{self, LiveCompile, LiveInput};
+use super::drawing::{self, LiveInput};
 use super::inputs::{self, Drafts, LiveBase, Prepared, Texts};
 use super::pages::{self, DrawnPages};
 use super::session::{PreviewState, Snapshot};
+use super::shared_compiles::{self, CompiledPages, RenderOutcome, SharedCompiles};
 use super::thumbnails::{sleep_until, ThumbnailSaver};
 use super::{LiveTarget, Viewer};
-use crate::compile::handlers::{failure_diagnostics, single_error, Diagnostic};
+use crate::compile::handlers::{single_error, Diagnostic};
 use crate::compile::prepared_files::SourceCache;
 use crate::compile::render::RenderFailure;
 use crate::metrics::{self, Metric};
@@ -40,6 +41,7 @@ pub struct CompileLoop {
     seen_files: u64,
     sources: SourceCache,
     drawn: DrawnPages,
+    shared: Arc<SharedCompiles>,
     latest: Option<Arc<Snapshot>>,
     version: u64,
     pages_version: u64,
@@ -66,6 +68,7 @@ impl CompileLoop {
             seen_files: 0,
             sources: SourceCache::default(),
             drawn: HashMap::new(),
+            shared: shared_compiles::for_target(target),
             latest: None,
             version: 0,
             pages_version: 0,
@@ -122,12 +125,13 @@ impl CompileLoop {
             load_time += reload_started.elapsed();
             result = self.render(texts).await;
         }
-        if let Ok(live) = &result {
+        if let RenderOutcome::Pages(live) = &result {
             self.drawings = live.drawings.iter().cloned().collect();
         }
 
         let base_is_old = self.base.as_ref().is_some_and(|base| base.age() > FAILED_BASE_MAX_AGE);
-        if matches!(result, Err(RenderFailure::Typst(_))) && !reloaded && base_is_old {
+        let typst_failed = matches!(&result, RenderOutcome::Failed(errors) if errors.from_typst);
+        if typst_failed && !reloaded && base_is_old {
             let reload_started = Instant::now();
             let Some(texts) = self.load_base(drafts).await else {
                 return Step::AccessChanged;
@@ -136,19 +140,19 @@ impl CompileLoop {
             result = self.render(texts).await;
         }
 
-        let failed = result.is_err();
+        let failed = !matches!(result, RenderOutcome::Pages(_));
         match result {
-            Err(RenderFailure::Busy) => return Step::Busy,
-            Err(failure) => self.publish_errors(failure_diagnostics(failure)),
-            Ok(live) => self.publish_pages(live).await,
+            RenderOutcome::Busy => return Step::Busy,
+            RenderOutcome::Failed(errors) => self.publish_errors(errors.diagnostics.clone()),
+            RenderOutcome::Pages(live) => self.publish_pages(live),
         }
         metrics::record(Metric::LivePreviewLoad, load_time, false);
         metrics::record(Metric::LivePreviewUpdate, started.elapsed(), failed);
         Step::Published
     }
 
-    fn drawings_to_add(&self, result: &Result<LiveCompile, RenderFailure>) -> Option<BTreeSet<String>> {
-        let (Ok(live), Some(base)) = (result, &self.base) else {
+    fn drawings_to_add(&self, result: &RenderOutcome) -> Option<BTreeSet<String>> {
+        let (RenderOutcome::Pages(live), Some(base)) = (result, &self.base) else {
             return None;
         };
         let asked: BTreeSet<String> = live.drawings.iter().cloned().collect();
@@ -167,50 +171,42 @@ impl CompileLoop {
         Some(texts)
     }
 
-    async fn render(&self, texts: Texts) -> Result<LiveCompile, RenderFailure> {
+    async fn render(&mut self, texts: Texts) -> RenderOutcome {
         let Some(base) = &self.base else {
-            return Err(RenderFailure::Stopped);
+            return RenderOutcome::from_failure(RenderFailure::Stopped);
         };
-        match base.with_texts(texts) {
-            Prepared::Typst(files) => {
-                let input = LiveInput { entrypoint: base.entrypoint.clone(), files, sources: self.sources.clone() };
-                drawing::compile(input, self.drawn.keys().copied().collect()).await
-            }
-            Prepared::Latex(input) => drawing::compile_latex(input).await,
+        let input_key = base.input_key(&texts);
+        let compile = || compile_pages(base.entrypoint.clone(), base.with_texts(texts), self.sources.clone(), self.drawn.clone());
+        let outcome = self.shared.run(input_key, compile).await;
+        if let RenderOutcome::Pages(live) = &outcome {
+            self.drawn = live.drawn.clone();
         }
+        outcome
     }
 
     fn entrypoint(&self) -> String {
         self.base.as_ref().map(|base| base.entrypoint.clone()).unwrap_or_default()
     }
 
-    async fn publish_pages(&mut self, live: LiveCompile) {
-        let LiveCompile { pages, stats, notes, compiled, .. } = live;
-        let drawn = std::mem::take(&mut self.drawn);
-        let Ok((entries, drawn)) = tokio::task::spawn_blocking(move || pages::assemble(pages, drawn)).await else {
-            self.publish_errors(single_error("Compilation stopped unexpectedly"));
-            return;
-        };
-        self.drawn = drawn;
-
+    fn publish_pages(&mut self, live: Arc<CompiledPages>) {
         let thumbnail_target = self.base.as_ref().and_then(|base| base.thumbnail.clone());
-        if let (Some(target), Some(first_page)) = (thumbnail_target, entries.first()) {
+        if let (Some(target), Some(first_page)) = (thumbnail_target, live.pages.first()) {
             self.thumbnail.offer(target, &first_page.svg);
         }
-        let unchanged_pages = self.latest.as_ref().filter(|latest| pages::same_pages(&latest.pages, &entries)).map(|latest| latest.pages.clone());
+        let unchanged_pages = self.latest.as_ref().filter(|latest| pages::same_pages(&latest.pages, &live.pages)).map(|latest| latest.pages.clone());
         let pages = unchanged_pages.unwrap_or_else(|| {
             self.pages_version += 1;
-            Arc::new(entries)
+            live.pages.clone()
         });
         self.publish(Snapshot {
             version: 0,
             pages_version: self.pages_version,
             entrypoint: self.entrypoint(),
             pages,
-            stats: Some(stats),
-            notes,
+            stats: Some(live.stats.clone()),
+            notes: live.notes.clone(),
             errors: Vec::new(),
-            compiled: compiled.map(Arc::new),
+            compiled: live.compiled.clone(),
         });
     }
 
@@ -255,9 +251,37 @@ impl CompileLoop {
                 _ = sleep_until(due) => self.thumbnail.save(&self.state).await,
             }
         }
-        if self.base.as_ref().is_some_and(LiveBase::is_latex) {
-            tokio::time::sleep(LATEX_SETTLE).await;
+        let delay = if self.base.as_ref().is_some_and(LiveBase::is_latex) { LATEX_SETTLE } else { super::policy::compile_delay() };
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
         }
         true
     }
+}
+
+async fn compile_pages(entrypoint: String, prepared: Prepared, sources: SourceCache, drawn: DrawnPages) -> Result<RenderOutcome, RenderOutcome> {
+    let result = match prepared {
+        Prepared::Typst(files) => drawing::compile(LiveInput { entrypoint, files, sources }, drawn.keys().copied().collect()).await,
+        Prepared::Latex(input) => drawing::compile_latex(input).await,
+    };
+    let live = match result {
+        Ok(live) => live,
+        Err(failure) if RenderOutcome::is_reusable(&failure) => return Ok(RenderOutcome::from_failure(failure)),
+        Err(failure) => return Err(RenderOutcome::from_failure(failure)),
+    };
+    let pages = live.pages;
+    let Ok((entries, drawn)) = tokio::task::spawn_blocking(move || pages::assemble(pages, drawn)).await else {
+        return Err(RenderOutcome::Failed(Arc::new(shared_compiles::CompileErrors {
+            from_typst: false,
+            diagnostics: single_error("Compilation stopped unexpectedly"),
+        })));
+    };
+    Ok(RenderOutcome::Pages(Arc::new(CompiledPages {
+        pages: Arc::new(entries),
+        drawn,
+        stats: live.stats,
+        notes: live.notes,
+        compiled: live.compiled.map(Arc::new),
+        drawings: live.drawings,
+    })))
 }

@@ -1,6 +1,7 @@
 export interface LivePreviewPolicy {
 	max_per_user: number;
 	max_per_address: number;
+	compile_delay_ms: number;
 }
 
 const POLICY_URL = '/api/admin/live-preview-policy';

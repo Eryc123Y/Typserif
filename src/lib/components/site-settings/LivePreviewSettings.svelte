@@ -25,7 +25,7 @@
         saving = true;
         message = null;
         try {
-            apply(await saveLivePreviewPolicy({ ...policy, max_per_user: Number(policy.max_per_user), max_per_address: Number(policy.max_per_address) }));
+            apply(await saveLivePreviewPolicy({ ...policy, max_per_user: Number(policy.max_per_user), max_per_address: Number(policy.max_per_address), compile_delay_ms: Number(policy.compile_delay_ms) }));
             message = { kind: 'success', text: 'Settings saved.' };
         } catch (err) {
             message = { kind: 'error', text: (err as Error).message };
@@ -59,6 +59,9 @@
         </SettingsRow>
         <SettingsRow label="Previews for each address when signed out" description="Visitors who opened a share link from the same network count together." forId="live-preview-per-address">
             <input id="live-preview-per-address" type="number" min="1" max="10000" bind:value={policy.max_per_address} class="{inputClass} !w-32 text-right tabular-nums" />
+        </SettingsRow>
+        <SettingsRow label="Compile delay (ms)" description="Wait this long after a change before updating the preview. Saves processor time on small servers, but the preview and typing in the preview lag behind. 0 updates right away." forId="live-preview-compile-delay">
+            <input id="live-preview-compile-delay" type="number" min="0" max="2000" step="50" bind:value={policy.compile_delay_ms} class="{inputClass} !w-32 text-right tabular-nums" />
         </SettingsRow>
         {#snippet footer()}
             {#if message}
