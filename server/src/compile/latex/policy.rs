@@ -6,14 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::admin::site_settings::{load_settings, save_settings};
 use crate::admin::users::require_admin;
-use crate::compile::latex::is_latex_path;
+use crate::compile::latex::{is_latex_path, LATEX_LANGUAGE};
 use crate::AppState;
 
 pub const TURNED_OFF_MESSAGE: &str = "LaTeX is turned off on this server.";
 
 const ENABLED_KEY: &str = "latex.enabled";
 
-static ENABLED: AtomicBool = AtomicBool::new(true);
+static ENABLED: AtomicBool = AtomicBool::new(false);
 
 type ApiError = (StatusCode, String);
 
@@ -40,8 +40,36 @@ pub fn check_entrypoint(entrypoint: &str) -> Result<(), ApiError> {
 
 pub async fn reload(state: &AppState) {
     let settings = load_settings(state, "latex.").await;
-    let enabled = settings.get(ENABLED_KEY).map(|value| value == "true").unwrap_or(true);
+    let enabled = match settings.get(ENABLED_KEY) {
+        Some(value) => value == "true",
+        None => keep_existing_latex_working(state).await,
+    };
     ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+async fn keep_existing_latex_working(state: &AppState) -> bool {
+    if !has_latex_content(state).await {
+        return false;
+    }
+    if let Err(error) = save_settings(state, &[(ENABLED_KEY, "true".to_string())]).await {
+        tracing::warn!("Could not keep LaTeX turned on for existing LaTeX content: {error}");
+    }
+    true
+}
+
+async fn has_latex_content(state: &AppState) -> bool {
+    let document = sqlx::query_as::<_, (String,)>(crate::db::sql("SELECT id FROM documents WHERE language = $1 LIMIT 1"))
+        .bind(LATEX_LANGUAGE)
+        .fetch_optional(&state.db)
+        .await;
+    if matches!(document, Ok(Some(_))) {
+        return true;
+    }
+    let project = sqlx::query_as::<_, (String,)>(crate::db::sql("SELECT id FROM projects WHERE LOWER(entrypoint) LIKE $1 LIMIT 1"))
+        .bind("%.tex")
+        .fetch_optional(&state.db)
+        .await;
+    matches!(project, Ok(Some(_)))
 }
 
 pub async fn own_policy() -> Json<LatexPolicy> {

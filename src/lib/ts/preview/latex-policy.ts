@@ -4,7 +4,7 @@ export interface LatexPolicy {
     enabled: boolean;
 }
 
-export const latexEnabledStore = writable(true);
+export const latexEnabledStore = writable(false);
 
 async function request(url: string, method = 'GET', body?: LatexPolicy): Promise<LatexPolicy> {
     const res = await fetch(url, {
@@ -21,7 +21,7 @@ export async function loadLatexPolicy() {
         const policy = await request('/api/latex/policy');
         latexEnabledStore.set(policy.enabled);
     } catch {
-        latexEnabledStore.set(true);
+        latexEnabledStore.set(false);
     }
 }
 
