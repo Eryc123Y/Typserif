@@ -7,7 +7,7 @@
 
 # Typserif
 
-[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)](https://github.com/sudotea/Typserif/releases)
+[![Version](https://img.shields.io/badge/version-2.5.2-blue.svg)](https://github.com/sudotea/Typserif/releases)
 [![Typst](https://img.shields.io/badge/Typst-0.15.1-239dad?logo=typst&logoColor=white)](https://typst.app/)
 [![Rust](https://img.shields.io/badge/Rust-1.92+-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![SvelteKit](https://img.shields.io/badge/SvelteKit-5-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev/docs/kit)
