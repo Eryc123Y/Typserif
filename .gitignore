@@ -33,6 +33,7 @@ target/
 
 # Data
 *.db
+*.db-*
 
 # Editor
 .vscode

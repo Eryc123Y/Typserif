@@ -4067,6 +4067,7 @@ dependencies = [
  "chrono",
  "cookie",
  "data-encoding",
+ "dotenvy",
  "ecow",
  "futures-util",
  "hayro-syntax",
