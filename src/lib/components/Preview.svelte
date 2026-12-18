@@ -70,7 +70,12 @@
 
 	let pages = $derived(preparePages(svgs));
 	let maxPageWidth = $derived(Math.max(0, ...pages.map((page) => page.size?.width ?? 0)));
-	let columnWidth = $derived(maxPageWidth > 0 ? `width: min(${maxPageWidth}px, 100%);` : '');
+	const VIEWPORT_SIDE_PADDING = 32;
+	let viewportWidth = $state(0);
+	let columnHeight = $state(0);
+	let zoomScale = $derived($documentZoomStore / 100);
+	let availableWidth = $derived(Math.max(0, viewportWidth - VIEWPORT_SIDE_PADDING));
+	let columnWidth = $derived(maxPageWidth > 0 ? Math.min(maxPageWidth, availableWidth) : availableWidth);
 
 	const MARKER_MS = 900;
 	let viewport: HTMLDivElement;
@@ -215,50 +220,52 @@
 
 <svelte:window onmousemove={drag} onmouseup={() => (dragStart = null)} />
 
-<div bind:this={viewport} onscroll={queuePageReport} class="relative h-full min-h-0 w-full overflow-auto bg-transparent py-8 px-4 flex flex-col items-center gap-8">
-	<div class="flex flex-col items-center gap-8 transition-transform duration-200" style="transform: scale({$documentZoomStore / 100}); transform-origin: top center; {columnWidth}">
-		{#if pages.length > 0}
-			{#each pages as page, i (page.key)}
-				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div
-					data-page={i + 1}
-					onmousedown={startDrag}
-					onclick={pageClick}
-					class="preview-container relative shadow-xl bg-white max-w-full lg:max-w-[95%] w-auto inline-block flex-shrink-0 transition-transform duration-200"
-					class:sized={page.size !== null}
-					class:cursor-text={onPageDrag !== undefined}
-					style={page.size ? `width: ${page.size.width}px; aspect-ratio: ${page.size.width} / ${page.size.height};` : ''}
-				>
-					{@html page.svg}
-					<PageMarkOverlay {marks} page={i + 1} />
-					{#each selection as box}
-						{#if box.page === i + 1}
+<div bind:this={viewport} bind:clientWidth={viewportWidth} onscroll={queuePageReport} class="relative h-full min-h-0 w-full overflow-auto bg-transparent py-8 px-4">
+	<div class="relative mx-auto" style="width: {columnWidth * zoomScale}px; height: {columnHeight * zoomScale}px;">
+		<div bind:offsetHeight={columnHeight} class="absolute left-0 top-0 flex flex-col items-center gap-8 transition-transform duration-200" style="width: {columnWidth}px; transform: scale({zoomScale}); transform-origin: top left;">
+			{#if pages.length > 0}
+				{#each pages as page, i (page.key)}
+					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+					<div
+						data-page={i + 1}
+						onmousedown={startDrag}
+						onclick={pageClick}
+						class="preview-container relative shadow-xl bg-white max-w-full lg:max-w-[95%] w-auto inline-block flex-shrink-0 transition-transform duration-200"
+						class:sized={page.size !== null}
+						class:cursor-text={onPageDrag !== undefined}
+						style={page.size ? `width: ${page.size.width}px; aspect-ratio: ${page.size.width} / ${page.size.height};` : ''}
+					>
+						{@html page.svg}
+						<PageMarkOverlay {marks} page={i + 1} />
+						{#each selection as box}
+							{#if box.page === i + 1}
+								<span
+									class="typing-selection"
+									style="left: {box.x * 100}%; top: {box.y * 100}%; width: {box.width * 100}%; height: {box.height * 100}%;"
+								></span>
+							{/if}
+						{/each}
+						{#if caret?.page === i + 1}
 							<span
-								class="typing-selection"
-								style="left: {box.x * 100}%; top: {box.y * 100}%; width: {box.width * 100}%; height: {box.height * 100}%;"
+								bind:this={caretElement}
+								class="typing-caret"
+								class:warning={caretWarning}
+								style="left: {caret.x * 100}%; top: {caret.y * 100}%; height: {caret.height * 100}%;"
 							></span>
 						{/if}
-					{/each}
-					{#if caret?.page === i + 1}
-						<span
-							bind:this={caretElement}
-							class="typing-caret"
-							class:warning={caretWarning}
-							style="left: {caret.x * 100}%; top: {caret.y * 100}%; height: {caret.height * 100}%;"
-						></span>
-					{/if}
-					{#if marker?.page === i + 1}
-						{#key marker.seq}
-							<span class="jump-marker" style="left: {marker.x * 100}%; top: {marker.y * 100}%;"></span>
-						{/key}
-					{/if}
+						{#if marker?.page === i + 1}
+							{#key marker.seq}
+								<span class="jump-marker" style="left: {marker.x * 100}%; top: {marker.y * 100}%;"></span>
+							{/key}
+						{/if}
+					</div>
+				{/each}
+			{:else}
+				<div class="text-[var(--color-ink-muted)] flex flex-col items-center justify-center h-full">
+					<p>Document is empty or compiling...</p>
 				</div>
-			{/each}
-		{:else}
-			<div class="text-[var(--color-ink-muted)] flex flex-col items-center justify-center h-full">
-				<p>Document is empty or compiling...</p>
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</div>
 </div>
 
