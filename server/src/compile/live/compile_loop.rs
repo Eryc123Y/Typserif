@@ -130,8 +130,8 @@ impl CompileLoop {
         }
 
         let base_is_old = self.base.as_ref().is_some_and(|base| base.age() > FAILED_BASE_MAX_AGE);
-        let typst_failed = matches!(&result, RenderOutcome::Failed(errors) if errors.from_typst);
-        if typst_failed && !reloaded && base_is_old {
+        let input_missing = matches!(&result, RenderOutcome::Failed(errors) if errors.missing_input);
+        if input_missing && !reloaded && base_is_old {
             let reload_started = Instant::now();
             let Some(texts) = self.load_base(drafts).await else {
                 return Step::AccessChanged;
@@ -166,7 +166,8 @@ impl CompileLoop {
     }
 
     async fn load_base(&mut self, drafts: Option<Drafts>) -> Option<Texts> {
-        let (base, texts) = inputs::load(&self.state, &self.target, &self.viewer, drafts, &self.drawings).await?;
+        let previous = self.base.take();
+        let (base, texts) = inputs::load(&self.state, &self.target, &self.viewer, drafts, &self.drawings, previous).await?;
         self.base = Some(base);
         Some(texts)
     }
@@ -272,7 +273,7 @@ async fn compile_pages(entrypoint: String, prepared: Prepared, sources: SourceCa
     let pages = live.pages;
     let Ok((entries, drawn)) = tokio::task::spawn_blocking(move || pages::assemble(pages, drawn)).await else {
         return Err(RenderOutcome::Failed(Arc::new(shared_compiles::CompileErrors {
-            from_typst: false,
+            missing_input: false,
             diagnostics: single_error("Compilation stopped unexpectedly"),
         })));
     };

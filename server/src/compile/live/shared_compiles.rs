@@ -12,6 +12,7 @@ use crate::compile::render::RenderFailure;
 use crate::compile::speaker_notes::Note;
 
 const RECENT_COMPILES: usize = 4;
+const MISSING_INPUT_MESSAGES: [&str; 4] = ["file not found", "failed to load file", "package not found", "package found, but version"];
 
 pub struct CompiledPages {
     pub pages: Arc<Vec<Arc<PageEntry>>>,
@@ -23,7 +24,7 @@ pub struct CompiledPages {
 }
 
 pub struct CompileErrors {
-    pub from_typst: bool,
+    pub missing_input: bool,
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -40,12 +41,18 @@ impl RenderOutcome {
             return Self::Busy;
         }
         let from_typst = matches!(failure, RenderFailure::Typst(_));
-        Self::Failed(Arc::new(CompileErrors { from_typst, diagnostics: failure_diagnostics(failure) }))
+        let diagnostics = failure_diagnostics(failure);
+        let missing_input = from_typst && diagnostics.iter().any(|diagnostic| is_missing_input(&diagnostic.message));
+        Self::Failed(Arc::new(CompileErrors { missing_input, diagnostics }))
     }
 
     pub fn is_reusable(failure: &RenderFailure) -> bool {
         !matches!(failure, RenderFailure::Busy | RenderFailure::Stopped)
     }
+}
+
+fn is_missing_input(message: &str) -> bool {
+    MISSING_INPUT_MESSAGES.iter().any(|start| message.starts_with(start))
 }
 
 type CompileSlot = Arc<OnceCell<RenderOutcome>>;

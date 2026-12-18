@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use axum::{
@@ -8,7 +9,7 @@ use axum::{
 use tokio::sync::RwLock;
 use yrs::sync::Awareness;
 use yrs::updates::decoder::Decode;
-use yrs::{Doc, ReadTxn, StateVector, Transact, Update};
+use yrs::{Doc, ReadTxn, StateVector, Subscription, Transact, Update};
 use yrs_axum::broadcast::BroadcastGroup;
 
 use crate::realtime::connection::{self, ClientConnection, Ending};
@@ -125,19 +126,36 @@ async fn changed_content(awareness: &RwLock<Awareness>, saved_content: &[u8]) ->
     (content != saved_content).then_some(content)
 }
 
+fn count_updates(doc: &Doc) -> (Arc<AtomicU64>, Option<Subscription>) {
+    let updates = Arc::new(AtomicU64::new(0));
+    let counter = updates.clone();
+    let subscription = doc
+        .observe_update_v1(move |_, _| {
+            counter.fetch_add(1, Ordering::Relaxed);
+        })
+        .ok();
+    (updates, subscription)
+}
+
 fn spawn_autosave(state: AppState, awareness: Arc<RwLock<Awareness>>, target: YjsSaveTarget) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(AUTOSAVE_INTERVAL_SECONDS));
+        let (updates, _subscription) = count_updates(awareness.read().await.doc());
+        let mut saved_updates = updates.load(Ordering::Relaxed);
         let mut saved_content = encoded_content(&awareness).await;
         loop {
             interval.tick().await;
-            match changed_content(&awareness, &saved_content).await {
+            let seen_updates = updates.load(Ordering::Relaxed);
+            let changed = if seen_updates == saved_updates { None } else { changed_content(&awareness, &saved_content).await };
+            match changed {
                 Some(content) => {
                     if save_content(&state, &target, &content).await {
                         saved_content = content;
+                        saved_updates = seen_updates;
                     }
                 }
                 None => {
+                    saved_updates = seen_updates;
                     if rooms::close_if_idle(&state, &target.room_id).await {
                         break;
                     }
