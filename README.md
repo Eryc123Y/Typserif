@@ -7,28 +7,28 @@
 
 # Typserif
 
-[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)](https://github.com/SirBlobby/Typserif/releases)
+[![Version](https://img.shields.io/badge/version-2.5.1-blue.svg)](https://github.com/sudotea/Typserif/releases)
 [![Typst](https://img.shields.io/badge/Typst-0.15.1-239dad?logo=typst&logoColor=white)](https://typst.app/)
 [![Rust](https://img.shields.io/badge/Rust-1.92+-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![SvelteKit](https://img.shields.io/badge/SvelteKit-5-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev/docs/kit)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Bun](https://img.shields.io/badge/Bun-latest-black?logo=bun&logoColor=white)](https://bun.sh/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://sirblobby.github.io/Typserif/self-hosting/install/)
-[![Documentation](https://img.shields.io/badge/docs-online-526CFE?logo=materialformkdocs&logoColor=white)](https://sirblobby.github.io/Typserif/)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://sudotea.github.io/Typserif/self-hosting/install/)
+[![Documentation](https://img.shields.io/badge/docs-online-526CFE?logo=materialformkdocs&logoColor=white)](https://sudotea.github.io/Typserif/)
 [![License](https://img.shields.io/badge/license-Apache_2.0-green.svg)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/gRsKdTYj7A)
 
 Typserif is a self-hosted place to write, organize and share [Typst](https://typst.app/) documents in your browser. Write on one side, see the finished pages on the other, and work on the same document with other people at the same time.
 
 > [!NOTE]
-> Typserif used to be called TypstDrive. The repository is now SirBlobby/Typserif and the Docker image is `ghcr.io/sirblobby/typserif`. Existing installs keep their data: see [moving from TypstDrive](https://sirblobby.github.io/Typserif/self-hosting/updates-and-backups/#moving-from-typstdrive). Share ideas in [issue #43](https://github.com/SirBlobby/Typserif/issues/43) or on the [Discord](https://discord.gg/gRsKdTYj7A).
+> Typserif used to be called TypstDrive. The repository is now sudotea/Typserif and the Docker image is `ghcr.io/sudotea/typserif`. Existing installs keep their data: see [moving from TypstDrive](https://sudotea.github.io/Typserif/self-hosting/updates-and-backups/#moving-from-typstdrive). Share ideas in [issue #43](https://github.com/sudotea/Typserif/issues/43) or on the [Discord](https://discord.gg/gRsKdTYj7A).
 
 > [!NOTE]
-> Typserif is a community project. It is not affiliated with, endorsed by, or supported by the official Typst project. It uses the open-source Typst compiler, and links to Typst documentation and Typst Universe open the official Typst website. Please report problems on the [Typserif issue tracker](https://github.com/SirBlobby/Typserif/issues).
+> Typserif is a community project. It is not affiliated with, endorsed by, or supported by the official Typst project. It uses the open-source Typst compiler, and links to Typst documentation and Typst Universe open the official Typst website. Please report problems on the [Typserif issue tracker](https://github.com/sudotea/Typserif/issues).
 
 Questions and ideas are welcome on the [Typserif Discord](https://discord.gg/gRsKdTYj7A).
 
-Full documentation, including a user guide, self-hosting, administration and the API reference, is at **[sirblobby.github.io/Typserif](https://sirblobby.github.io/Typserif/)**.
+Full documentation, including a user guide, self-hosting, administration and the API reference, is at **[sudotea.github.io/Typserif](https://sudotea.github.io/Typserif/)**.
 
 ## Features
 
@@ -82,7 +82,7 @@ Full documentation, including a user guide, self-hosting, administration and the
 - **Export**: PDF, HTML, PNG, SVG and Typst or LaTeX source from the editor or straight from the drive's action menu, plus Word, Markdown, LaTeX and HTML through Pandoc.
 - **Presentation Mode**: Full-screen slides with a slide overview, timer, progress bar, laser pointer, pen, highlighter and eraser, plus a speaker view with the next slide and speaker notes from Touying, Polylux or Mosaic.
 - **Developer API**: Turn Typst and LaTeX into PDF, PNG, SVG or HTML from your own code, render single formulas and snippets as tightly cropped images, pick a page and size, check documents for errors, and read your documents, projects, files, account, storage and API usage, with scoped keys, rate limits and usage charts.
-- **Typserif Desktop**: Keep documents on your computer and in sync with the [Typserif Desktop](https://github.com/SirBlobby/typserif-desktop) app.
+- **Typserif Desktop**: Keep documents on your computer and in sync with the [Typserif Desktop](https://github.com/sudotea/typserif-desktop) app.
 
 ### Accounts and Administration
 
@@ -112,7 +112,7 @@ Typserif runs as a single Docker container.
     ```yaml
     services:
       typserif:
-        image: ghcr.io/sirblobby/typserif:latest
+        image: ghcr.io/sudotea/typserif:latest
         container_name: typserif
         restart: unless-stopped
         ports:
@@ -139,22 +139,22 @@ Everything is stored in `./data`, so that is the folder to back up. To update, r
 
 Before opening Typserif to the internet, put it behind a reverse proxy with HTTPS and set `PUBLIC_URL` to your domain. The documentation covers each step:
 
-- [Install with Docker](https://sirblobby.github.io/Typserif/self-hosting/install/)
-- [HTTPS and reverse proxies](https://sirblobby.github.io/Typserif/self-hosting/reverse-proxy/)
-- [Updates and backups](https://sirblobby.github.io/Typserif/self-hosting/updates-and-backups/)
-- [Databases](https://sirblobby.github.io/Typserif/self-hosting/databases/)
-- [Sign-in and single sign-on](https://sirblobby.github.io/Typserif/self-hosting/sign-in/) and [email](https://sirblobby.github.io/Typserif/self-hosting/email/)
-- [Settings reference](https://sirblobby.github.io/Typserif/self-hosting/configuration/)
+- [Install with Docker](https://sudotea.github.io/Typserif/self-hosting/install/)
+- [HTTPS and reverse proxies](https://sudotea.github.io/Typserif/self-hosting/reverse-proxy/)
+- [Updates and backups](https://sudotea.github.io/Typserif/self-hosting/updates-and-backups/)
+- [Databases](https://sudotea.github.io/Typserif/self-hosting/databases/)
+- [Sign-in and single sign-on](https://sudotea.github.io/Typserif/self-hosting/sign-in/) and [email](https://sudotea.github.io/Typserif/self-hosting/email/)
+- [Settings reference](https://sudotea.github.io/Typserif/self-hosting/configuration/)
 
 ## Documentation
 
-- [Your first document](https://sirblobby.github.io/Typserif/start/first-document/)
-- [Learn Typst and LaTeX](https://sirblobby.github.io/Typserif/learn/)
-- [User guide](https://sirblobby.github.io/Typserif/guide/)
-- [Self-hosting](https://sirblobby.github.io/Typserif/self-hosting/)
-- [Administration](https://sirblobby.github.io/Typserif/admin/)
-- [API reference](https://sirblobby.github.io/Typserif/api/)
-- [Contributing](https://sirblobby.github.io/Typserif/development/)
+- [Your first document](https://sudotea.github.io/Typserif/start/first-document/)
+- [Learn Typst and LaTeX](https://sudotea.github.io/Typserif/learn/)
+- [User guide](https://sudotea.github.io/Typserif/guide/)
+- [Self-hosting](https://sudotea.github.io/Typserif/self-hosting/)
+- [Administration](https://sudotea.github.io/Typserif/admin/)
+- [API reference](https://sudotea.github.io/Typserif/api/)
+- [Contributing](https://sudotea.github.io/Typserif/development/)
 
 ## Contributors
 
@@ -163,7 +163,7 @@ Thanks to everyone who has contributed to Typserif:
 | [<img src="https://github.com/SirBlobby.png?size=128" width="64" alt="SirBlobby"><br>SirBlobby](https://github.com/SirBlobby) | [<img src="https://github.com/nikhilweee.png?size=128" width="64" alt="Nikhil Verma"><br>Nikhil Verma](https://github.com/nikhilweee) | [<img src="https://github.com/douxev.png?size=128" width="64" alt="douxev"><br>douxev](https://github.com/douxev) | [<img src="https://github.com/oskardotglobal.png?size=128" width="64" alt="oskardotglobal"><br>oskardotglobal](https://github.com/oskardotglobal) | [<img src="https://github.com/h4ckua11.png?size=128" width="64" alt="h4ckua11"><br>h4ckua11](https://github.com/h4ckua11) | [<img src="https://github.com/mission-deny-the-mission.png?size=128" width="64" alt="mission-deny-the-mission"><br>mission-deny-the-mission](https://github.com/mission-deny-the-mission) | [<img src="https://github.com/Simsva.png?size=128" width="64" alt="Simsva"><br>Simsva](https://github.com/Simsva) |
 |:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 
-See the [Contributing guide](https://sirblobby.github.io/Typserif/development/) to get involved.
+See the [Contributing guide](https://sudotea.github.io/Typserif/development/) to get involved.
 
 ## Acknowledgements
 

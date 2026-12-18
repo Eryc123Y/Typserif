@@ -21,7 +21,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: sirblobby/typserif
+  IMAGE_NAME: sudotea/typserif
   CACHE_BRANCH: ${{ github.ref == 'refs/heads/main' && 'main' || 'dev' }}
 
 jobs:

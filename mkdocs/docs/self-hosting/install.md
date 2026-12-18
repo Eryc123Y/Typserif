@@ -37,7 +37,7 @@ Save this as `docker-compose.yml` next to it:
 ```yaml
 services:
   typserif:
-    image: ghcr.io/sirblobby/typserif:latest
+    image: ghcr.io/sudotea/typserif:latest
     container_name: typserif
     restart: unless-stopped
     ports:
@@ -54,7 +54,7 @@ services:
 
 The image runs on `amd64` and `arm64`, so it also works on a Raspberry Pi or Orange Pi. See [Small servers](configuration.md#small-servers) for settings that help there.
 
-To try changes before they are released, use the `dev` image instead of `latest`: `ghcr.io/sirblobby/typserif:dev`. It is built from every push to the `dev` branch and can be unstable. Each build is also tagged with its commit, such as `sha-075e16e`, so you can pin one.
+To try changes before they are released, use the `dev` image instead of `latest`: `ghcr.io/sudotea/typserif:dev`. It is built from every push to the `dev` branch and can be unstable. Each build is also tagged with its commit, such as `sha-075e16e`, so you can pin one.
 
 ## 4. Start it
 
@@ -91,7 +91,7 @@ That's it. You can now create documents and invite people.
 If you prefer to build from the source code:
 
 ```bash
-git clone https://github.com/SirBlobby/Typserif.git
+git clone https://github.com/sudotea/Typserif.git
 cd Typserif
 docker compose up -d --build
 ```

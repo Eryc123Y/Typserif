@@ -25,7 +25,7 @@ Add a database container and point Typserif at it:
 ```yaml
 services:
   typserif:
-    image: ghcr.io/sirblobby/typserif:latest
+    image: ghcr.io/sudotea/typserif:latest
     env_file:
       - .env
     depends_on:
@@ -56,7 +56,7 @@ MySQL 8.0.13 or newer and MariaDB 10.5 or newer work. The database must use the 
 ```yaml
 services:
   typserif:
-    image: ghcr.io/sirblobby/typserif:latest
+    image: ghcr.io/sudotea/typserif:latest
     env_file:
       - .env
     depends_on:

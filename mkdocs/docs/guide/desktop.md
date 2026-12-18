@@ -1,6 +1,6 @@
 # Typserif Desktop
 
-[Typserif Desktop](https://github.com/SirBlobby/typserif-desktop) is a companion app for Linux, Windows and macOS that keeps your documents as ordinary files on your computer and syncs them with Typserif.
+[Typserif Desktop](https://github.com/sudotea/typserif-desktop) is a companion app for Linux, Windows and macOS that keeps your documents as ordinary files on your computer and syncs them with Typserif.
 
 ## What it does
 
@@ -53,6 +53,6 @@ Every connected app is listed in **Settings → Devices** in Typserif, with whet
 
 ## Installing
 
-Download a package for Windows, macOS, Debian, Ubuntu, Fedora or Arch, or an AppImage, from the [Typserif Desktop releases](https://github.com/SirBlobby/typserif-desktop/releases).
+Download a package for Windows, macOS, Debian, Ubuntu, Fedora or Arch, or an AppImage, from the [Typserif Desktop releases](https://github.com/sudotea/typserif-desktop/releases).
 
 Typserif Desktop is also a community project and is not affiliated with the official Typst project.

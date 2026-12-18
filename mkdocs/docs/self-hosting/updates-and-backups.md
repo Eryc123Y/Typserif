@@ -65,14 +65,14 @@ Keep the same `COOKIE_SECRET`, or everyone has to sign in again and enter their 
 
 Typserif upgrades its database automatically when it starts. Older versions may not work with an upgraded database, so go back to an older version only together with a backup made before the update. **Site Settings → System → About** shows the version you are running, and the drive sidebar tells you when a newer release is available.
 
-To stay on a specific version instead of always the newest, replace `latest` in the image name with a version tag from the [releases page](https://github.com/SirBlobby/Typserif/releases).
+To stay on a specific version instead of always the newest, replace `latest` in the image name with a version tag from the [releases page](https://github.com/sudotea/Typserif/releases).
 
 ## Moving from TypstDrive
 
-Typserif used to be called TypstDrive. From 2.4.1 the repository is [SirBlobby/Typserif](https://github.com/SirBlobby/Typserif) and the image is `ghcr.io/sirblobby/typserif`.
+Typserif used to be called TypstDrive. From 2.4.1 the repository is [sudotea/Typserif](https://github.com/sudotea/Typserif) and the image is `ghcr.io/sudotea/typserif`.
 
 1. Make a backup.
-2. In `docker-compose.yml`, change the image to `ghcr.io/sirblobby/typserif:latest`.
+2. In `docker-compose.yml`, change the image to `ghcr.io/sudotea/typserif:latest`.
 3. Run `docker compose pull` and `docker compose up -d`.
 
 What happens to existing data:

@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 
-export const PROJECT_URL = 'https://github.com/SirBlobby/Typserif';
+export const PROJECT_URL = 'https://github.com/sudotea/Typserif';
 const PLAIN_MARK_URLS: Record<LogoVariant, string> = { light: '/logo-mark-dark.svg', dark: '/logo-mark-light.svg' };
 
 export type BrandingSettings = {
