@@ -25,7 +25,7 @@
 	import { editorSettingsStore } from '#lib/ts/editor/settings';
 	import { editorPreferenceExtensions } from '#lib/ts/editor/preferences';
 	import { loadEditorFont } from '#lib/ts/editor/fonts';
-	import { latexEditorExtensions } from '#lib/ts/editor/latex';
+	import { latexCompletions, latexEditorExtensions } from '#lib/ts/editor/latex';
 	import type { DocumentLanguage } from '#lib/ts/editor/document-language';
 	import { editorFileKind, commentMarkerFor, dataFileLanguage } from '#lib/ts/editor/file-kind';
 	import { isSlashPaletteOpen, slashCommands } from '#lib/ts/editor/slash/slash-extension';
@@ -170,6 +170,10 @@
 		if (update.transactions.some((transaction) => transaction.docChanged && transaction.annotation(Transaction.userEvent) !== undefined)) noteTyping();
 	});
 
+	const latexCompletion = latexCompletions(
+		(context) => isSlashPaletteOpen(context.state) || Boolean(context.view && isSourceHidden(context.view))
+	);
+
 	function lspCompletions(context: CompletionContext) {
 		if (isSlashPaletteOpen(context.state) || (context.view && isSourceHidden(context.view))) return null;
 		return serverCompletionSource(context);
@@ -206,7 +210,11 @@
 		if (isTypst) languageExtension = [typstLanguage, typstBracketSettings(typstLanguage)];
 		if (isLatex) languageExtension = [latexEditorExtensions(), latexPackageLoader()];
 		loadSnippets();
-		const completionSources = isTypst ? [snippetCompletions(fileKind), typstCompletions, lspCompletions] : [snippetCompletions(fileKind)];
+		const completionSources = isTypst
+			? [snippetCompletions(fileKind), typstCompletions, lspCompletions]
+			: isLatex
+				? [snippetCompletions(fileKind), latexCompletion]
+				: [snippetCompletions(fileKind)];
 		const completionExtensions = [autocompletion({ override: completionSources })];
 		const slashExtensions = slash ? slashCommands({ fileKind, context: { ...slash, commentMarker } }) : [];
 
