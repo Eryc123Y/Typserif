@@ -17,7 +17,7 @@ RUN sed -i '/^\[package\]/,/^$/ s/^version = .*/version = "0.0.0"/' Cargo.toml \
     && sed -i '/^name = "server"$/{n;s/^version = .*/version = "0.0.0"/}' Cargo.lock \
     && sed -i '/^\[lints/,/^$/d' Cargo.toml
 
-FROM rust:alpine AS backend-builder
+FROM rust:1.98-alpine AS backend-builder
 WORKDIR /app
 RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig git lld
 RUN apk add --no-cache mimalloc2 && test -f /usr/lib/libmimalloc.so.2
